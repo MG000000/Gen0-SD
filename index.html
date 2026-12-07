@@ -252,6 +252,45 @@
             opacity: 1;
             transform: translateY(0);
         }
+        .call-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 20;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
+            padding: 24px;
+            background: rgba(10, 14, 22, 0.97);
+            text-align: center;
+        }
+        .call-screen.show {
+            display: flex;
+        }
+        .call-screen h2 {
+            font-size: clamp(26px, 5vh, 42px);
+        }
+        .call-number, .call-state {
+            color: var(--sub);
+            font-size: clamp(16px, 3vh, 22px);
+        }
+        .call-actions {
+            display: flex;
+            gap: 18px;
+            margin-top: 16px;
+        }
+        .call-actions button {
+            min-width: 120px;
+            padding: 14px 22px;
+            border: 0;
+            border-radius: 999px;
+            color: #fff;
+            font-size: 17px;
+            font-weight: 700;
+        }
+        #answerCall { background: #20a85a; }
+        #rejectCall, #hangupCall { background: #d94343; }
         body {
             min-height: 100vh;
             padding: clamp(14px, 4vh, 30px) 20px;
@@ -522,6 +561,17 @@
         </div>
     </section>
 
+    <section class="call-screen" id="callScreen" aria-live="assertive">
+        <h2 id="callHeading">مكالمة واردة</h2>
+        <div class="call-number" id="callNumber">رقم غير معروف</div>
+        <div class="call-state" id="callState">مكالمة واردة</div>
+        <div class="call-actions">
+            <button type="button" id="answerCall">رد</button>
+            <button type="button" id="rejectCall">رفض</button>
+            <button type="button" id="hangupCall">إنهاء</button>
+        </div>
+    </section>
+
     <div class="toast" id="toast" role="status"></div>
 
     <script>
@@ -530,6 +580,13 @@
         const incomingApp = document.getElementById('incomingApp');
         const incomingTitle = document.getElementById('incomingTitle');
         const incomingMessage = document.getElementById('incomingMessage');
+        const callScreen = document.getElementById('callScreen');
+        const callHeading = document.getElementById('callHeading');
+        const callNumber = document.getElementById('callNumber');
+        const callState = document.getElementById('callState');
+        const answerCall = document.getElementById('answerCall');
+        const rejectCall = document.getElementById('rejectCall');
+        const hangupCall = document.getElementById('hangupCall');
         const trackTitle = document.getElementById('trackTitle');
         const trackArtist = document.getElementById('trackArtist');
         const playState = document.getElementById('playState');
@@ -606,6 +663,22 @@
 
         window.updateBedsideTrack = updateNowPlaying;
         window.showBedsideMessage = showIncoming;
+        window.showBedsideCall = (visible, number, state) => {
+            callScreen.classList.toggle('show', visible);
+            if (!visible) return;
+            const ringing = state === 'ringing';
+            callHeading.textContent = ringing ? 'مكالمة واردة' : 'مكالمة';
+            callNumber.textContent = number || 'رقم غير معروف';
+            callState.textContent = ringing
+                ? 'مكالمة واردة'
+                : state === 'dialing' ? 'جارٍ الاتصال' : 'المكالمة جارية';
+            answerCall.hidden = !ringing;
+            rejectCall.hidden = !ringing;
+            hangupCall.hidden = ringing;
+        };
+        answerCall.addEventListener('click', () => window.BedsideNative?.callControl('answer'));
+        rejectCall.addEventListener('click', () => window.BedsideNative?.callControl('reject'));
+        hangupCall.addEventListener('click', () => window.BedsideNative?.callControl('hangup'));
 
         setInterval(renderProgress, 1000);
         document.querySelectorAll('.transport button').forEach((button) => {
