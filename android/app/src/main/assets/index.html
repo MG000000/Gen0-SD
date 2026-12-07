@@ -144,9 +144,14 @@
             color: var(--sub);
             font-size: 12px;
             margin-top: 3px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+        .incoming-app {
+            color: #a9c1ff;
+            font-size: 11px;
+            font-weight: 700;
+            margin-bottom: 3px;
         }
         .track-info { flex: 1; overflow: hidden; }
         .badge {
@@ -430,6 +435,9 @@
         .incoming-message {
             font-size: 13px;
         }
+        .incoming-app {
+            font-size: 12px;
+        }
         @media (max-height: 420px) {
             body {
                 padding-top: 8px;
@@ -508,6 +516,7 @@
     <section class="incoming" id="incoming" aria-live="polite">
         <div class="incoming-icon">💬</div>
         <div class="incoming-copy">
+            <div class="incoming-app" id="incomingApp"></div>
             <div class="incoming-title" id="incomingTitle">رسالة جديدة</div>
             <div class="incoming-message" id="incomingMessage"></div>
         </div>
@@ -518,6 +527,7 @@
     <script>
         const toast = document.getElementById('toast');
         const incoming = document.getElementById('incoming');
+        const incomingApp = document.getElementById('incomingApp');
         const incomingTitle = document.getElementById('incomingTitle');
         const incomingMessage = document.getElementById('incomingMessage');
         const trackTitle = document.getElementById('trackTitle');
@@ -549,7 +559,8 @@
         updateClock();
         setInterval(updateClock, 1000);
 
-        function showIncoming(title, message, duration = 8000) {
+        function showIncoming(title, message, appName = '', duration = 8000) {
+            incomingApp.textContent = appName;
             incomingTitle.textContent = title || 'رسالة جديدة';
             incomingMessage.textContent = message || '';
             incoming.classList.add('show');
@@ -654,7 +665,7 @@
                     updateNowPlaying(event.data.title, event.data.artist, event.data.playing);
                 }
                 if (event.data?.type === 'message') {
-                    showIncoming(event.data.title, event.data.message);
+                    showIncoming(event.data.title, event.data.message, event.data.appName);
                 }
             });
         }

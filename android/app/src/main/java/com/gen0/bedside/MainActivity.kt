@@ -86,12 +86,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    fun showMessage(title: String, message: String) {
+    fun showMessage(title: String, message: String, appName: String) {
         runOnUiThread {
             webView.evaluateJavascript(
                 "window.showBedsideMessage(" +
                     "${JSONObject.quote(title)}," +
-                    "${JSONObject.quote(message)});",
+                    "${JSONObject.quote(message)}," +
+                    "${JSONObject.quote(appName)});",
                 null
             )
         }
@@ -141,8 +142,8 @@ class MainActivity : ComponentActivity() {
             companionInstance?.updateTrack(title, artist, playing, cover, duration, position)
         }
 
-        fun showMessage(title: String, message: String) {
-            companionInstance?.showMessage(title, message)
+        fun showMessage(title: String, message: String, appName: String) {
+            companionInstance?.showMessage(title, message, appName)
         }
     }
 }

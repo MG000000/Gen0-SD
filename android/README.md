@@ -13,9 +13,9 @@ The app reads:
 
 - Anghami media-session metadata for the track, artist, cover art, duration, and playback state.
 - Play/pause and previous/next actions through Anghami's active media session.
-- New WhatsApp, Telegram, SMS, Facebook Messenger notifications for the message card.
+- Individual WhatsApp, Telegram, Outlook, SMS, and Facebook Messenger notifications, with sender and message details when provided by the notification.
 
-The app shows a centered bedside clock, music card, and temporary message card. It forces landscape, keeps the screen on, and hides Android navigation/system bars.
+The app shows a centered bedside clock, music card, and temporary message card. Group-summary notifications are ignored so the message card can show individual messages instead of a combined count. It forces landscape, keeps the screen on, and hides Android navigation/system bars.
 
 ## Build the APK online
 

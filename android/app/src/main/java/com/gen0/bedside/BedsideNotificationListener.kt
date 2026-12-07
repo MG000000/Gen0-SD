@@ -7,6 +7,7 @@ import android.media.session.MediaController
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
+import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Base64
@@ -48,22 +49,36 @@ class BedsideNotificationListener : NotificationListenerService() {
             return
         }
 
-        val messageApps = listOf(
-            "com.whatsapp",
-            "org.telegram",
-            "com.facebook.orca",
-            "com.android.mms",
-            "com.google.android.apps.messaging"
-        )
+        val messageApp = MESSAGE_APPS[packageName]
+            ?: MESSAGE_APPS.entries.firstOrNull { (packageId, _) ->
+                packageName.startsWith("$packageId.")
+            }?.value
+            ?: return
 
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val message = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
+        if ((status.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
+
+        val latestMessage = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+            ?.asSequence()
+            ?.mapNotNull { it as? Bundle }
+            ?.mapNotNull { bundle ->
+                val message = bundle.getCharSequence("text")?.toString().orEmpty()
+                val sender = bundle.getCharSequence("sender")?.toString().orEmpty()
+                if (message.isBlank()) null else sender to message
+            }
+            ?.lastOrNull()
+
+        val title = latestMessage?.first
+            ?.takeIf { it.isNotBlank() }
+            ?: extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val message = latestMessage?.second
+            ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
             ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
 
-        if (messageApps.any { packageName.contains(it) } && (title.isNotBlank() || message.isNotBlank())) {
+        if (title.isNotBlank() || message.isNotBlank()) {
             MainActivity.showMessage(
                 title.ifBlank { "رسالة جديدة" },
-                message
+                message,
+                messageApp
             )
         }
     }
@@ -187,6 +202,15 @@ class BedsideNotificationListener : NotificationListenerService() {
 
     companion object {
         private const val TAG = "BedsideMedia"
+        private val MESSAGE_APPS = mapOf(
+            "com.whatsapp" to "WhatsApp",
+            "com.whatsapp.w4b" to "WhatsApp Business",
+            "org.telegram.messenger" to "Telegram",
+            "com.microsoft.office.outlook" to "Outlook",
+            "com.facebook.orca" to "Messenger",
+            "com.android.mms" to "الرسائل",
+            "com.google.android.apps.messaging" to "الرسائل"
+        )
         @Volatile
         private var serviceInstance: BedsideNotificationListener? = null
 
