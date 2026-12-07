@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0d0f17">
+    <meta name="screen-orientation" content="landscape">
+    <link rel="manifest" href="./manifest.json">
+    <title>Stream Deck</title>
+    <style>
+        :root {
+            --bg: #0d0f17;
+            --card: rgba(255, 255, 255, 0.06);
+            --border: rgba(255, 255, 255, 0.1);
+            --text: #ffffff;
+            --sub: #9ea4b8;
+            --accent: #1db954;
+        }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            padding: 16px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            overflow: hidden;
+        }
+        @media (orientation: portrait) {
+            body {
+                padding: 12px;
+            }
+            .now-playing {
+                min-height: 220px;
+            }
+        }
+        @media (orientation: landscape) {
+            body {
+                padding: 20px 24px;
+            }
+            .top-status {
+                flex: 1;
+            }
+            .now-playing {
+                min-height: 60vh;
+            }
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .app-title {
+            font-size: 18px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+        }
+        .header-actions {
+            display: flex;
+            gap: 8px;
+        }
+        .clock {
+            direction: ltr;
+            font-size: 28px;
+            font-weight: 800;
+            line-height: 1;
+            letter-spacing: 1px;
+            font-variant-numeric: tabular-nums;
+            text-align: left;
+        }
+        .date {
+            direction: rtl;
+            color: var(--sub);
+            font-size: 11px;
+            margin-top: 5px;
+            text-align: left;
+        }
+        .icon-btn {
+            background: var(--card);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 8px 12px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .now-playing {
+            background: linear-gradient(135deg, rgba(29, 185, 84, 0.22), rgba(255, 255, 255, 0.04));
+            border: 1px solid var(--border);
+            border-radius: 22px;
+            padding: 16px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
+        .top-status {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 12px;
+        }
+        .incoming {
+            display: none;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 14px;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            background: rgba(67, 97, 238, 0.15);
+        }
+        .incoming.show {
+            display: flex;
+        }
+        .incoming-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            display: grid;
+            place-items: center;
+            background: #4361ee;
+            font-size: 19px;
+            flex: 0 0 auto;
+        }
+        .incoming-copy {
+            min-width: 0;
+            flex: 1;
+        }
+        .incoming-title {
+            font-size: 13px;
+            font-weight: 800;
+        }
+        .incoming-message {
+            color: var(--sub);
+            font-size: 12px;
+            margin-top: 3px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .track-info { flex: 1; overflow: hidden; }
+        .badge {
+            font-size: 10px;
+            font-weight: 800;
+            color: var(--accent);
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+        .track-title {
+            font-size: 16px;
+            font-weight: 700;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .track-artist {
+            font-size: 13px;
+            color: var(--sub);
+            margin-top: 2px;
+        }
+        .eq {
+            display: flex;
+            align-items: flex-end;
+            gap: 3px;
+            height: 20px;
+        }
+        .bar {
+            width: 3px;
+            background: var(--accent);
+            border-radius: 2px;
+            height: 4px;
+        }
+        .playing .bar:nth-child(1) { animation: bounce 0.6s infinite alternate; }
+        .playing .bar:nth-child(2) { animation: bounce 0.4s infinite alternate; }
+        .playing .bar:nth-child(3) { animation: bounce 0.7s infinite alternate; }
+        .playing .bar:nth-child(4) { animation: bounce 0.5s infinite alternate; }
+        @keyframes bounce { 0% { height: 4px; } 100% { height: 20px; } }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 14px;
+            flex: 1;
+            align-content: start;
+        }
+        .btn-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 22px 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+            transition: transform 0.1s ease;
+        }
+        .btn-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 4px;
+            background: var(--color, #3a86ff);
+        }
+.btn-card:active {
+    transform: scale(0.93);
+    background: rgba(255,255,255,0.14);
+}
+        .icon {
+            font-size: 32px;
+            line-height: 1;
+        }
+        .label {
+            font-size: 14px;
+            font-weight: 700;
+            text-align: center;
+        }
+        .toast {
+            position: fixed;
+            right: 16px;
+            left: 16px;
+            bottom: 16px;
+            padding: 12px 16px;
+            border-radius: 14px;
+            background: #23283a;
+            border: 1px solid var(--border);
+            text-align: center;
+            opacity: 0;
+            transform: translateY(20px);
+            pointer-events: none;
+            transition: 0.2s ease;
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div>
+            <div class="clock" id="clock">00:00</div>
+            <div class="date" id="date"></div>
+        </div>
+    </header>
+
+    <div class="top-status">
+        <section class="now-playing" id="nowPlaying" aria-live="polite">
+            <div class="track-info">
+                <div class="badge" id="playState">لا توجد أغنية نشطة</div>
+                <div class="track-title" id="trackTitle">Anghami</div>
+                <div class="track-artist" id="trackArtist">في انتظار تشغيل الأغنية</div>
+            </div>
+            <div class="eq" id="equalizer" aria-hidden="true">
+                <span class="bar"></span>
+                <span class="bar"></span>
+                <span class="bar"></span>
+                <span class="bar"></span>
+            </div>
+        </section>
+    </div>
+
+    <section class="incoming" id="incoming" aria-live="polite">
+        <div class="incoming-icon">💬</div>
+        <div class="incoming-copy">
+            <div class="incoming-title" id="incomingTitle">رسالة جديدة</div>
+            <div class="incoming-message" id="incomingMessage"></div>
+        </div>
+    </section>
+
+    <div class="toast" id="toast" role="status"></div>
+
+    <script>
+        const toast = document.getElementById('toast');
+        const incoming = document.getElementById('incoming');
+        const incomingTitle = document.getElementById('incomingTitle');
+        const incomingMessage = document.getElementById('incomingMessage');
+        const trackTitle = document.getElementById('trackTitle');
+        const trackArtist = document.getElementById('trackArtist');
+        const playState = document.getElementById('playState');
+        const equalizer = document.getElementById('equalizer');
+        let toastTimer;
+        let incomingTimer;
+
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').textContent =
+                now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+            document.getElementById('date').textContent =
+                now.toLocaleDateString('ar-EG', { weekday: 'short', day: 'numeric', month: 'short' });
+        }
+
+        updateClock();
+        setInterval(updateClock, 1000);
+
+        function showIncoming(title, message, duration = 8000) {
+            incomingTitle.textContent = title || 'رسالة جديدة';
+            incomingMessage.textContent = message || '';
+            incoming.classList.add('show');
+            clearTimeout(incomingTimer);
+            incomingTimer = setTimeout(() => incoming.classList.remove('show'), duration);
+        }
+
+        function updateNowPlaying(title, artist, playing = true) {
+            trackTitle.textContent = title || 'Anghami';
+            trackArtist.textContent = artist || 'Stream Deck';
+            playState.textContent = playing ? 'يعمل الآن' : 'متوقف';
+            equalizer.classList.toggle('playing', playing);
+        }
+
+        window.updateBedsideTrack = updateNowPlaying;
+        window.showBedsideMessage = showIncoming;
+
+        let wakeLock = null;
+
+        async function keepScreenAwake() {
+            if ('wakeLock' in navigator && document.visibilityState === 'visible') {
+                try {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                } catch (error) {
+                    console.warn('تعذر إبقاء الشاشة مضاءة', error);
+                }
+            }
+        }
+
+        async function activateLandscapeMode() {
+            keepScreenAwake();
+
+            if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+                try {
+                    await document.documentElement.requestFullscreen();
+                } catch (error) {
+                    console.warn('تعذر تشغيل وضع ملء الشاشة', error);
+                }
+            }
+
+            if (screen.orientation?.lock) {
+                try {
+                    await screen.orientation.lock('landscape');
+                } catch (error) {
+                    console.warn('تعذر تثبيت الاتجاه الأفقي', error);
+                }
+            }
+        }
+
+        keepScreenAwake();
+        activateLandscapeMode();
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                keepScreenAwake();
+            }
+        });
+        document.addEventListener('pointerdown', activateLandscapeMode, { once: true });
+
+        if ('BroadcastChannel' in window) {
+            const bedsideChannel = new BroadcastChannel('bedside-display');
+            bedsideChannel.addEventListener('message', (event) => {
+                if (event.data?.type === 'track') {
+                    updateNowPlaying(event.data.title, event.data.artist, event.data.playing);
+                }
+                if (event.data?.type === 'message') {
+                    showIncoming(event.data.title, event.data.message);
+                }
+            });
+        }
+
+        if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
+            navigator.serviceWorker.register('./sw.js').catch(console.error);
+        }
+    </script>
+</body>
+</html>

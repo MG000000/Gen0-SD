@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Bedside" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+</resources>
