@@ -1,4 +1,4 @@
-const CACHE_NAME = 'stream-deck-v3';
+const CACHE_NAME = 'stream-deck-v4';
 const ASSETS = [
   './',
   './index.html',
