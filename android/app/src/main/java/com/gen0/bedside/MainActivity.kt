@@ -1,19 +1,17 @@
 package com.gen0.bedside
 
-import android.Manifest
 import android.annotation.SuppressLint
-import android.content.pm.PackageManager
-import android.os.Build
+import android.content.ComponentName
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
 import android.view.WindowManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import org.json.JSONObject
 import androidx.activity.ComponentActivity
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
@@ -30,20 +28,18 @@ class MainActivity : ComponentActivity() {
         setupWebView()
         webView.loadUrl("file:///android_asset/index.html")
 
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            ActivityCompat.requestPermissions(
-                this,
-                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                100
-            )
+        if (!hasNotificationListenerAccess()) {
+            startActivity(android.content.Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
+    }
 
-        startActivity(
-            android.content.Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-        )
+    private fun hasNotificationListenerAccess(): Boolean {
+        val enabledListeners = Settings.Secure.getString(
+            contentResolver,
+            "enabled_notification_listeners"
+        ).orEmpty()
+        val componentName = ComponentName(this, BedsideNotificationListener::class.java)
+        return enabledListeners.split(':').any { it == componentName.flattenToString() }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -51,7 +47,12 @@ class MainActivity : ComponentActivity() {
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.mediaPlaybackRequiresUserGesture = false
-        webView.webViewClient = WebViewClient()
+        webView.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String) {
+                BedsideNotificationListener.refreshCurrentTrack()
+            }
+        }
+        webView.addJavascriptInterface(BedsideBridge(), "BedsideNative")
     }
 
     private fun hideSystemUI() {
@@ -63,12 +64,23 @@ class MainActivity : ComponentActivity() {
             View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
     }
 
-    fun updateTrack(title: String, artist: String, playing: Boolean) {
+    fun updateTrack(
+        title: String,
+        artist: String,
+        playing: Boolean,
+        cover: String,
+        duration: Long,
+        position: Long
+    ) {
         runOnUiThread {
-            val safeTitle = title.replace("\\", "\\\\").replace("'", "\\'")
-            val safeArtist = artist.replace("\\", "\\\\").replace("'", "\\'")
             webView.evaluateJavascript(
-                "window.updateBedsideTrack('$safeTitle','$safeArtist',$playing);",
+                "window.updateBedsideTrack(" +
+                    "${JSONObject.quote(title)}," +
+                    "${JSONObject.quote(artist)}," +
+                    "$playing," +
+                    "${JSONObject.quote(cover)}," +
+                    "$duration," +
+                    "$position);",
                 null
             )
         }
@@ -76,12 +88,19 @@ class MainActivity : ComponentActivity() {
 
     fun showMessage(title: String, message: String) {
         runOnUiThread {
-            val safeTitle = title.replace("\\", "\\\\").replace("'", "\\'")
-            val safeMessage = message.replace("\\", "\\\\").replace("'", "\\'")
             webView.evaluateJavascript(
-                "window.showBedsideMessage('$safeTitle','$safeMessage');",
+                "window.showBedsideMessage(" +
+                    "${JSONObject.quote(title)}," +
+                    "${JSONObject.quote(message)});",
                 null
             )
+        }
+    }
+
+    inner class BedsideBridge {
+        @JavascriptInterface
+        fun mediaControl(action: String) {
+            BedsideNotificationListener.mediaControl(action)
         }
     }
 
@@ -111,8 +130,15 @@ class MainActivity : ComponentActivity() {
     companion object {
         private var companionInstance: MainActivity? = null
 
-        fun updateTrack(title: String, artist: String, playing: Boolean) {
-            companionInstance?.updateTrack(title, artist, playing)
+        fun updateTrack(
+            title: String,
+            artist: String,
+            playing: Boolean,
+            cover: String = "",
+            duration: Long = 0,
+            position: Long = 0
+        ) {
+            companionInstance?.updateTrack(title, artist, playing, cover, duration, position)
         }
 
         fun showMessage(title: String, message: String) {

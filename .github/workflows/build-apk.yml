@@ -22,7 +22,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: ""
+          packages: platform-tools
 
       - name: Install Android platform
         run: sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
@@ -36,6 +36,9 @@ jobs:
       - name: Generate Gradle wrapper
         working-directory: android
         run: /opt/gradle-8.9/bin/gradle wrapper --gradle-version 8.9
+
+      - name: Copy bedside page into app
+        run: cp index.html android/app/src/main/assets/index.html
 
       - name: Build debug APK
         working-directory: android

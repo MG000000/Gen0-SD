@@ -247,12 +247,235 @@
             opacity: 1;
             transform: translateY(0);
         }
+        body {
+            min-height: 100vh;
+            padding: clamp(14px, 4vh, 30px) 20px;
+            align-items: center;
+            justify-content: flex-start;
+            gap: clamp(16px, 4vh, 30px);
+            background:
+                radial-gradient(ellipse at 50% 44%, rgba(29, 185, 84, 0.08), transparent 56%),
+                #0d0f17;
+        }
+        .header {
+            width: 100%;
+            justify-content: center;
+            text-align: center;
+        }
+        .clock {
+            font-size: clamp(46px, 10vh, 82px);
+            font-weight: 750;
+            letter-spacing: -2px;
+            text-align: center;
+        }
+        .clock-period {
+            font-size: 0.42em;
+            letter-spacing: 0;
+            margin-inline-start: 5px;
+        }
+        .date {
+            margin-top: 2px;
+            font-size: clamp(13px, 2.2vh, 18px);
+            text-align: center;
+        }
+        .top-status {
+            display: block;
+            width: min(760px, 92vw);
+            flex: 0 0 auto;
+        }
+        .now-playing {
+            min-height: 150px;
+            padding: 18px 22px;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(180px, 230px);
+            grid-template-areas: "controls details";
+            gap: 20px;
+            direction: ltr;
+            border-radius: 26px;
+            border-color: rgba(91, 220, 137, 0.18);
+            background:
+                linear-gradient(110deg, rgba(20, 98, 57, 0.88), rgba(22, 38, 35, 0.94) 56%, rgba(28, 30, 39, 0.98));
+            box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
+        }
+        .track-info {
+            grid-area: details;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: flex-start;
+            direction: rtl;
+            text-align: right;
+        }
+        .badge {
+            margin-bottom: 5px;
+            font-size: 12px;
+            letter-spacing: 0;
+            color: #63e595;
+        }
+        .track-title {
+            max-width: 100%;
+            font-size: clamp(18px, 3.2vh, 25px);
+        }
+        .track-artist {
+            font-size: clamp(13px, 2.2vh, 17px);
+            margin-top: 3px;
+        }
+        .player-controls {
+            grid-area: controls;
+            min-width: 0;
+            display: grid;
+            grid-template-columns: 1fr 92px;
+            grid-template-rows: 1fr auto;
+            align-items: center;
+            gap: 8px 18px;
+        }
+        .artwork {
+            grid-column: 2;
+            grid-row: 1 / 3;
+            width: 92px;
+            height: 92px;
+            border-radius: 17px;
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+            color: rgba(255,255,255,.85);
+            font-size: 48px;
+            background: linear-gradient(135deg, #7250a2, #dd764e 52%, #183f3b);
+            background-position: center;
+            background-size: cover;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+        }
+        .player-main {
+            grid-column: 1;
+            grid-row: 1;
+            align-self: end;
+        }
+        .timeline {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            direction: ltr;
+        }
+        .time {
+            min-width: 34px;
+            color: rgba(255,255,255,.68);
+            font-size: 11px;
+            font-variant-numeric: tabular-nums;
+        }
+        .progress-track {
+            height: 4px;
+            flex: 1;
+            border-radius: 99px;
+            background: rgba(255,255,255,.2);
+            overflow: hidden;
+        }
+        .progress-fill {
+            width: 0;
+            height: 100%;
+            border-radius: inherit;
+            background: #e6fff0;
+            transition: width .4s linear;
+        }
+        .transport {
+            grid-column: 1;
+            grid-row: 2;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: clamp(12px, 3vw, 26px);
+        }
+        .transport button {
+            width: 34px;
+            height: 34px;
+            display: grid;
+            place-items: center;
+            border: 0;
+            border-radius: 50%;
+            color: rgba(255,255,255,.78);
+            background: transparent;
+            font-size: 20px;
+            cursor: pointer;
+        }
+        .transport button:active {
+            background: rgba(255,255,255,.17);
+            transform: scale(.92);
+        }
+        .transport #playPause {
+            width: 42px;
+            height: 42px;
+            color: #fff;
+            background: rgba(255,255,255,.16);
+            font-size: 19px;
+        }
+        .incoming {
+            width: min(690px, 84vw);
+            min-height: 82px;
+            margin: 0 auto;
+            padding: 14px 18px;
+            border-radius: 22px;
+            background: linear-gradient(110deg, rgba(30, 50, 80, .96), rgba(30, 33, 45, .96));
+            box-shadow: 0 12px 34px rgba(0,0,0,.24);
+        }
+        .incoming-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            font-size: 23px;
+            background: #20b95a;
+        }
+        .incoming-title {
+            font-size: 15px;
+        }
+        .incoming-message {
+            font-size: 13px;
+        }
+        @media (max-height: 420px) {
+            body {
+                padding-top: 8px;
+                gap: 10px;
+            }
+            .now-playing {
+                min-height: 128px;
+                padding: 12px 18px;
+            }
+            .artwork {
+                width: 76px;
+                height: 76px;
+            }
+            .player-controls {
+                grid-template-columns: 1fr 76px;
+            }
+            .incoming {
+                min-height: 64px;
+                padding: 8px 14px;
+            }
+            .incoming-icon {
+                width: 42px;
+                height: 42px;
+            }
+        }
+        @media (max-width: 650px) {
+            .now-playing {
+                grid-template-columns: minmax(0, 1fr) 145px;
+                gap: 12px;
+                padding-inline: 14px;
+            }
+            .player-controls {
+                grid-template-columns: minmax(0, 1fr) 72px;
+                gap: 8px;
+            }
+            .artwork {
+                width: 72px;
+                height: 72px;
+            }
+        }
     </style>
 </head>
 <body>
     <header class="header">
         <div>
-            <div class="clock" id="clock">00:00</div>
+            <div class="clock"><span id="clock">12:00</span><span class="clock-period" id="clockPeriod">AM</span></div>
             <div class="date" id="date"></div>
         </div>
     </header>
@@ -260,15 +483,24 @@
     <div class="top-status">
         <section class="now-playing" id="nowPlaying" aria-live="polite">
             <div class="track-info">
-                <div class="badge" id="playState">لا توجد أغنية نشطة</div>
-                <div class="track-title" id="trackTitle">Anghami</div>
-                <div class="track-artist" id="trackArtist">في انتظار تشغيل الأغنية</div>
+                <div class="badge" id="playState">في انتظار الموسيقى</div>
+                <div class="track-title" id="trackTitle">لا توجد أغنية</div>
+                <div class="track-artist" id="trackArtist">شغّل الموسيقى لعرضها هنا</div>
             </div>
-            <div class="eq" id="equalizer" aria-hidden="true">
-                <span class="bar"></span>
-                <span class="bar"></span>
-                <span class="bar"></span>
-                <span class="bar"></span>
+            <div class="player-controls">
+                <div class="artwork" id="artwork" aria-label="غلاف الأغنية">♫</div>
+                <div class="player-main">
+                    <div class="timeline">
+                        <span class="time" id="elapsed">0:00</span>
+                        <div class="progress-track"><div class="progress-fill" id="progress"></div></div>
+                        <span class="time" id="duration">0:00</span>
+                    </div>
+                </div>
+                <div class="transport" aria-label="عناصر التحكم بالموسيقى">
+                    <button type="button" aria-label="السابق" data-action="previous">⏮</button>
+                    <button type="button" id="playPause" aria-label="تشغيل أو إيقاف مؤقت" data-action="playPause">▶</button>
+                    <button type="button" aria-label="التالي" data-action="next">⏭</button>
+                </div>
             </div>
         </section>
     </div>
@@ -291,14 +523,25 @@
         const trackTitle = document.getElementById('trackTitle');
         const trackArtist = document.getElementById('trackArtist');
         const playState = document.getElementById('playState');
-        const equalizer = document.getElementById('equalizer');
+        const artwork = document.getElementById('artwork');
+        const progress = document.getElementById('progress');
+        const elapsed = document.getElementById('elapsed');
+        const duration = document.getElementById('duration');
+        const playPause = document.getElementById('playPause');
         let toastTimer;
         let incomingTimer;
+        let currentPosition = 0;
+        let currentDuration = 0;
+        let isPlaying = false;
+        let positionUpdatedAt = Date.now();
 
         function updateClock() {
             const now = new Date();
             document.getElementById('clock').textContent =
-                now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+                now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
+                    .replace(/\s?[AP]M$/, '');
+            document.getElementById('clockPeriod').textContent =
+                now.getHours() >= 12 ? 'PM' : 'AM';
             document.getElementById('date').textContent =
                 now.toLocaleDateString('ar-EG', { weekday: 'short', day: 'numeric', month: 'short' });
         }
@@ -314,15 +557,54 @@
             incomingTimer = setTimeout(() => incoming.classList.remove('show'), duration);
         }
 
-        function updateNowPlaying(title, artist, playing = true) {
-            trackTitle.textContent = title || 'Anghami';
-            trackArtist.textContent = artist || 'Stream Deck';
-            playState.textContent = playing ? 'يعمل الآن' : 'متوقف';
-            equalizer.classList.toggle('playing', playing);
+        function formatTime(milliseconds) {
+            const seconds = Math.max(0, Math.floor(milliseconds / 1000));
+            return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+        }
+
+        function renderProgress() {
+            const position = Math.min(
+                currentDuration,
+                currentPosition + (isPlaying ? Date.now() - positionUpdatedAt : 0)
+            );
+            elapsed.textContent = formatTime(position);
+            progress.style.width = currentDuration > 0
+                ? (position / currentDuration * 100) + '%'
+                : '0%';
+        }
+
+        function updateNowPlaying(title, artist, playing = true, cover = '', durationMs = 0, positionMs = 0) {
+            trackTitle.textContent = title || 'لا توجد أغنية';
+            trackArtist.textContent = artist || 'Anghami';
+            isPlaying = Boolean(playing);
+            playState.textContent = isPlaying ? 'يعمل الآن' : 'متوقف مؤقتاً';
+            playPause.textContent = isPlaying ? 'Ⅱ' : '▶';
+            currentDuration = Number(durationMs) || 0;
+            currentPosition = Number(positionMs) || 0;
+            positionUpdatedAt = Date.now();
+            duration.textContent = formatTime(currentDuration);
+            if (cover) {
+                artwork.style.backgroundImage = 'url("' + cover + '")';
+                artwork.textContent = '';
+            } else {
+                artwork.style.backgroundImage = '';
+                artwork.textContent = '♫';
+            }
+            renderProgress();
         }
 
         window.updateBedsideTrack = updateNowPlaying;
         window.showBedsideMessage = showIncoming;
+
+        setInterval(renderProgress, 1000);
+        document.querySelectorAll('.transport button').forEach((button) => {
+            button.addEventListener('click', () => {
+                const action = button.dataset.action;
+                if (window.BedsideNative) {
+                    window.BedsideNative.mediaControl(action);
+                }
+            });
+        });
 
         let wakeLock = null;
 

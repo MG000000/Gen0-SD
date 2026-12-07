@@ -11,10 +11,11 @@ On first launch:
 
 The app reads:
 
-- Anghami notification title/text for the track and artist.
+- Anghami media-session metadata for the track, artist, cover art, duration, and playback state.
+- Play/pause and previous/next actions through Anghami's active media session.
 - New WhatsApp, Telegram, SMS, Facebook Messenger notifications for the message card.
 
-The app forces landscape, keeps the screen on, and hides Android navigation/system bars.
+The app shows a centered bedside clock, music card, and temporary message card. It forces landscape, keeps the screen on, and hides Android navigation/system bars.
 
 ## Build the APK online
 
