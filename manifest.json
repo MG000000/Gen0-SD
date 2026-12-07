@@ -1,0 +1,16 @@
+{
+  "name": "My Mobile Stream Deck",
+  "short_name": "StreamDeck",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0d0f17",
+  "theme_color": "#0d0f17",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3659/3659899.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
