@@ -46,6 +46,22 @@
             display: flex;
             gap: 8px;
         }
+        .clock {
+            direction: ltr;
+            font-size: 28px;
+            font-weight: 800;
+            line-height: 1;
+            letter-spacing: 1px;
+            font-variant-numeric: tabular-nums;
+            text-align: left;
+        }
+        .date {
+            direction: rtl;
+            color: var(--sub);
+            font-size: 11px;
+            margin-top: 5px;
+            text-align: left;
+        }
         .icon-btn {
             background: var(--card);
             border: 1px solid var(--border);
@@ -66,6 +82,50 @@
             justify-content: space-between;
             gap: 12px;
             box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
+        .top-status {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 12px;
+        }
+        .incoming {
+            display: none;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 14px;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            background: rgba(67, 97, 238, 0.15);
+        }
+        .incoming.show {
+            display: flex;
+        }
+        .incoming-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            display: grid;
+            place-items: center;
+            background: #4361ee;
+            font-size: 19px;
+            flex: 0 0 auto;
+        }
+        .incoming-copy {
+            min-width: 0;
+            flex: 1;
+        }
+        .incoming-title {
+            font-size: 13px;
+            font-weight: 800;
+        }
+        .incoming-message {
+            color: var(--sub);
+            font-size: 12px;
+            margin-top: 3px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         .track-info { flex: 1; overflow: hidden; }
         .badge {
@@ -138,3 +198,222 @@
     transform: scale(0.93);
     background: rgba(255,255,255,0.14);
 }
+        .icon {
+            font-size: 32px;
+            line-height: 1;
+        }
+        .label {
+            font-size: 14px;
+            font-weight: 700;
+            text-align: center;
+        }
+        .toast {
+            position: fixed;
+            right: 16px;
+            left: 16px;
+            bottom: 16px;
+            padding: 12px 16px;
+            border-radius: 14px;
+            background: #23283a;
+            border: 1px solid var(--border);
+            text-align: center;
+            opacity: 0;
+            transform: translateY(20px);
+            pointer-events: none;
+            transition: 0.2s ease;
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="app-title">Stream Deck</div>
+        <div class="header-actions">
+            <div>
+                <div class="clock" id="clock">00:00</div>
+                <div class="date" id="date"></div>
+            </div>
+            <button class="icon-btn" id="notificationButton" type="button" aria-label="تفعيل الإشعارات">🔔</button>
+            <button class="icon-btn" id="refreshButton" type="button" aria-label="تحديث">تحديث</button>
+        </div>
+    </header>
+
+    <div class="top-status">
+        <section class="now-playing" id="nowPlaying" aria-live="polite">
+            <div class="track-info">
+                <div class="badge" id="playState">لا توجد أغنية نشطة</div>
+                <div class="track-title" id="trackTitle">Anghami</div>
+                <div class="track-artist" id="trackArtist">في انتظار تشغيل الأغنية</div>
+            </div>
+            <div class="eq" id="equalizer" aria-hidden="true">
+                <span class="bar"></span>
+                <span class="bar"></span>
+                <span class="bar"></span>
+                <span class="bar"></span>
+            </div>
+        </section>
+    </div>
+
+    <section class="incoming" id="incoming" aria-live="polite">
+        <div class="incoming-icon">💬</div>
+        <div class="incoming-copy">
+            <div class="incoming-title" id="incomingTitle">رسالة جديدة</div>
+            <div class="incoming-message" id="incomingMessage"></div>
+        </div>
+    </section>
+
+    <main class="grid" id="buttonsGrid"></main>
+    <div class="toast" id="toast" role="status"></div>
+
+    <script>
+        const grid = document.getElementById('buttonsGrid');
+        const toast = document.getElementById('toast');
+        const incoming = document.getElementById('incoming');
+        const incomingTitle = document.getElementById('incomingTitle');
+        const incomingMessage = document.getElementById('incomingMessage');
+        const trackTitle = document.getElementById('trackTitle');
+        const trackArtist = document.getElementById('trackArtist');
+        const playState = document.getElementById('playState');
+        const equalizer = document.getElementById('equalizer');
+        let toastTimer;
+        let incomingTimer;
+
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').textContent =
+                now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+            document.getElementById('date').textContent =
+                now.toLocaleDateString('ar-EG', { weekday: 'short', day: 'numeric', month: 'short' });
+        }
+
+        updateClock();
+        setInterval(updateClock, 1000);
+
+        function showIncoming(title, message, duration = 8000) {
+            incomingTitle.textContent = title || 'رسالة جديدة';
+            incomingMessage.textContent = message || '';
+            incoming.classList.add('show');
+            clearTimeout(incomingTimer);
+            incomingTimer = setTimeout(() => incoming.classList.remove('show'), duration);
+        }
+
+        function updateNowPlaying(title, artist, playing = true) {
+            trackTitle.textContent = title || 'Anghami';
+            trackArtist.textContent = artist || 'Stream Deck';
+            playState.textContent = playing ? 'يعمل الآن' : 'متوقف';
+            equalizer.classList.toggle('playing', playing);
+        }
+
+        if ('mediaSession' in navigator) {
+            navigator.mediaSession.metadata = navigator.mediaSession.metadata || null;
+        }
+
+        window.updateBedsideTrack = updateNowPlaying;
+        window.showBedsideMessage = showIncoming;
+
+        function showToast(message) {
+            toast.textContent = message;
+            toast.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.remove('show'), 1800);
+        }
+
+        function openAction(value, label) {
+            try {
+                window.location.href = value;
+            } catch (error) {
+                showToast('تعذر فتح ' + label);
+            }
+        }
+
+        async function loadButtons() {
+            grid.innerHTML = '';
+
+            const fallbackButtons = [
+                { label: 'واتساب', icon: '💬', color: '#25d366', value: 'https://wa.me/' },
+                { label: 'يوتيوب', icon: '▶️', color: '#ff0000', value: 'https://m.youtube.com' },
+                { label: 'الكاميرا', icon: '📷', color: '#3a86ff', value: 'intent:#Intent;action=android.media.action.STILL_IMAGE_CAMERA;end' },
+                { label: 'الواي فاي', icon: '📶', color: '#00b4d8', value: 'intent:#Intent;action=android.settings.WIFI_SETTINGS;end' },
+                { label: 'الصوت', icon: '🔊', color: '#8338ec', value: 'intent:#Intent;action=android.settings.SOUND_SETTINGS;end' },
+                { label: 'البلوتوث', icon: '🦷', color: '#4361ee', value: 'intent:#Intent;action=android.settings.BLUETOOTH_SETTINGS;end' }
+            ];
+
+            function renderButtons(buttons) {
+                grid.innerHTML = '';
+                buttons.forEach((button) => {
+                    const card = document.createElement('button');
+                    card.type = 'button';
+                    card.className = 'btn-card';
+                    card.style.setProperty('--color', button.color || '#3a86ff');
+
+                    const icon = document.createElement('span');
+                    icon.className = 'icon';
+                    icon.textContent = button.icon || '';
+
+                    const label = document.createElement('span');
+                    label.className = 'label';
+                    label.textContent = button.label || '';
+
+                    card.append(icon, label);
+                    card.addEventListener('click', () => openAction(button.value, button.label));
+                    grid.appendChild(card);
+                });
+            }
+
+            if (window.location.protocol === 'file:') {
+                renderButtons(fallbackButtons);
+                return;
+            }
+
+            try {
+                const response = await fetch('./buttons.json', { cache: 'no-store' });
+                if (!response.ok) {
+                    throw new Error('HTTP ' + response.status);
+                }
+
+                const buttons = await response.json();
+                if (!Array.isArray(buttons)) {
+                    throw new Error('buttons.json يجب أن يحتوي على مصفوفة');
+                }
+                renderButtons(buttons);
+            } catch (error) {
+                console.error(error);
+                renderButtons(fallbackButtons);
+                showToast('تم تحميل الأزرار الافتراضية');
+            }
+        }
+
+        document.getElementById('refreshButton').addEventListener('click', loadButtons);
+        loadButtons();
+
+        document.getElementById('notificationButton').addEventListener('click', async () => {
+            if (!('Notification' in window)) {
+                showToast('الإشعارات غير مدعومة في هذا المتصفح');
+                return;
+            }
+
+            const permission = await Notification.requestPermission();
+            showToast(permission === 'granted' ? 'تم تفعيل الإشعارات' : 'لم يتم تفعيل الإشعارات');
+        });
+
+        if ('BroadcastChannel' in window) {
+            const bedsideChannel = new BroadcastChannel('bedside-display');
+            bedsideChannel.addEventListener('message', (event) => {
+                if (event.data?.type === 'track') {
+                    updateNowPlaying(event.data.title, event.data.artist, event.data.playing);
+                }
+                if (event.data?.type === 'message') {
+                    showIncoming(event.data.title, event.data.message);
+                }
+            });
+        }
+
+        if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
+            navigator.serviceWorker.register('./sw.js').catch(console.error);
+        }
+    </script>
+</body>
+</html>

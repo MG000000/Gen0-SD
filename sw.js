@@ -1,4 +1,4 @@
-const CACHE_NAME = 'stream-deck-v1';
+const CACHE_NAME = 'stream-deck-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,18 @@ const ASSETS = [
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+  );
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys().then((names) =>
+      Promise.all(
+        names
+          .filter((name) => name !== CACHE_NAME)
+          .map((name) => caches.delete(name))
+      )
+    )
   );
 });
 
