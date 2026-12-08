@@ -1,6 +1,7 @@
 package com.gen0.bedside
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
@@ -71,6 +72,11 @@ class DialerActivity : ComponentActivity() {
             Uri.fromParts("tel", number, null),
             Bundle()
         )
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        )
+        finish()
     }
 
     @Deprecated("Deprecated in Android")

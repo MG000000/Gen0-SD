@@ -1,19 +1,22 @@
 package com.gen0.bedside
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
-import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
-import android.telecom.TelecomManager
-import android.app.role.RoleManager
 import android.view.View
 import android.view.WindowManager
+import android.webkit.PermissionRequest
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import android.webkit.WebChromeClient
 import android.webkit.WebViewClient
 import org.json.JSONObject
 import androidx.activity.ComponentActivity
@@ -21,6 +24,8 @@ import androidx.activity.ComponentActivity
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private var wakeLock: PowerManager.WakeLock? = null
+    private var brightnessAnimator: ValueAnimator? = null
+    private var pendingWebPermissionRequest: PermissionRequest? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,18 +38,6 @@ class MainActivity : ComponentActivity() {
         setupWebView()
         webView.loadUrl("file:///android_asset/index.html")
 
-        if (!hasNotificationListenerAccess()) {
-            startActivity(android.content.Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-        }
-    }
-
-    private fun hasNotificationListenerAccess(): Boolean {
-        val enabledListeners = Settings.Secure.getString(
-            contentResolver,
-            "enabled_notification_listeners"
-        ).orEmpty()
-        val componentName = ComponentName(this, BedsideNotificationListener::class.java)
-        return enabledListeners.split(':').any { it == componentName.flattenToString() }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -52,10 +45,31 @@ class MainActivity : ComponentActivity() {
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.mediaPlaybackRequiresUserGesture = false
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest) {
+                runOnUiThread {
+                    if (!request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) {
+                        request.deny()
+                    } else if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                    } else {
+                        pendingWebPermissionRequest?.deny()
+                        pendingWebPermissionRequest = request
+                        requestPermissions(
+                            arrayOf(android.Manifest.permission.RECORD_AUDIO),
+                            REQUEST_RECORD_AUDIO
+                        )
+                    }
+                }
+            }
+        }
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String) {
                 BedsideNotificationListener.refreshCurrentTrack()
                 BedsideCallController.publishCurrentCall()
+                view.evaluateJavascript("window.refreshBedsideNightMode()", null)
             }
         }
         webView.addJavascriptInterface(BedsideBridge(), "BedsideNative")
@@ -92,19 +106,30 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    fun showMessage(title: String, message: String, appName: String) {
+    fun showMessage(title: String, message: String, appName: String, durationMillis: Long) {
         runOnUiThread {
             webView.evaluateJavascript(
                 "window.showBedsideMessage(" +
                     "${JSONObject.quote(title)}," +
                     "${JSONObject.quote(message)}," +
-                    "${JSONObject.quote(appName)});",
+                    "${JSONObject.quote(appName)}," +
+                    "$durationMillis);",
                 null
             )
         }
     }
 
-    fun showCall(visible: Boolean, number: String, state: String) {
+    fun showCall(
+        visible: Boolean,
+        displayName: String,
+        number: String,
+        photoDataUrl: String,
+        state: String,
+        muted: Boolean,
+        speaker: Boolean,
+        connectedAt: Long,
+        canReplyWithText: Boolean
+    ) {
         runOnUiThread {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
                 setShowWhenLocked(visible)
@@ -112,9 +137,83 @@ class MainActivity : ComponentActivity() {
             }
             webView.evaluateJavascript(
                 "window.showBedsideCall($visible," +
+                    "${JSONObject.quote(displayName)}," +
                     "${JSONObject.quote(number)}," +
-                    "${JSONObject.quote(state)});",
+                    "${JSONObject.quote(photoDataUrl)}," +
+                    "${JSONObject.quote(state)}," +
+                    "$muted,$speaker,$connectedAt,$canReplyWithText);",
                 null
+            )
+        }
+    }
+
+    private fun setScreenBrightness(brightness: Float) {
+        runOnUiThread {
+            brightnessAnimator?.let { animator ->
+                brightnessAnimator = null
+                animator.cancel()
+            }
+            val restoreSystemBrightness = brightness < 0f
+            val current = currentScreenBrightness()
+            val target = if (restoreSystemBrightness) {
+                systemScreenBrightness()
+            } else {
+                brightness.coerceIn(0.05f, 0.8f)
+            }
+            val animator = ValueAnimator.ofFloat(current, target).apply {
+                duration = 1800
+                addUpdateListener {
+                    setScreenBrightnessValue(it.animatedValue as Float)
+                }
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (brightnessAnimator !== animation) return
+                        brightnessAnimator = null
+                        if (restoreSystemBrightness) {
+                            setScreenBrightnessValue(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
+                        }
+                    }
+                })
+            }
+            brightnessAnimator = animator
+            animator.start()
+        }
+    }
+
+    private fun currentScreenBrightness(): Float {
+        val windowBrightness = window.attributes.screenBrightness
+        return if (windowBrightness >= 0f) windowBrightness else systemScreenBrightness()
+    }
+
+    private fun systemScreenBrightness(): Float =
+        Settings.System.getInt(
+            contentResolver,
+            Settings.System.SCREEN_BRIGHTNESS,
+            128
+        ).coerceIn(0, 255) / 255f
+
+    private fun setScreenBrightnessValue(brightness: Float) {
+        val attributes = window.attributes
+        attributes.screenBrightness = brightness
+        window.attributes = attributes
+    }
+
+    private fun restoreScreenBrightness() {
+        brightnessAnimator?.let { animator ->
+            brightnessAnimator = null
+            animator.cancel()
+        }
+        setScreenBrightnessValue(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun requestContactPermission() {
+        if (checkSelfPermission(android.Manifest.permission.READ_CONTACTS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(
+                arrayOf(android.Manifest.permission.READ_CONTACTS),
+                REQUEST_READ_CONTACTS
             )
         }
     }
@@ -126,13 +225,57 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
-        fun callControl(action: String) {
+        fun callControl(action: String, value: String) {
             runOnUiThread {
                 when (action) {
                     "answer" -> BedsideCallController.answer()
                     "reject" -> BedsideCallController.reject()
                     "hangup" -> BedsideCallController.hangUp()
+                    "mute" -> BedsideCallController.toggleMute()
+                    "speaker" -> BedsideCallController.toggleSpeaker()
+                    "rejectWithMessage" -> BedsideCallController.rejectWithMessage(value)
                 }
+            }
+        }
+
+        @JavascriptInterface
+        fun getSettings(): String = BedsideStore.settingsJson(this@MainActivity)
+
+        @JavascriptInterface
+        fun saveSettings(json: String) {
+            BedsideStore.saveSettings(this@MainActivity, json)
+            runOnUiThread { BedsideCallController.refreshContactInfo() }
+        }
+
+        @JavascriptInterface
+        fun requestContactPermission() {
+            runOnUiThread { this@MainActivity.requestContactPermission() }
+        }
+
+        @JavascriptInterface
+        fun setScreenBrightness(brightness: Float) {
+            this@MainActivity.setScreenBrightness(brightness)
+        }
+
+        @JavascriptInterface
+        fun getHistory(): String = BedsideStore.historyJson(this@MainActivity)
+
+        @JavascriptInterface
+        fun clearHistory() {
+            BedsideStore.clearHistory(this@MainActivity)
+        }
+
+        @JavascriptInterface
+        fun setTemporaryQuiet(minutes: Int) {
+            BedsideStore.setTemporaryQuiet(this@MainActivity, minutes)
+        }
+
+        @JavascriptInterface
+        fun dialNumber(number: String) {
+            val safeNumber = number.filter { it.isDigit() || it in "+*#," }
+            if (safeNumber.isBlank()) return
+            runOnUiThread {
+                startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", safeNumber, null)))
             }
         }
     }
@@ -141,6 +284,9 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         isVisible = true
         hideSystemUI()
+        if (::webView.isInitialized) {
+            webView.evaluateJavascript("window.refreshBedsideNightMode()", null)
+        }
         BedsideCallController.publishCurrentCall()
         val powerManager = getSystemService(POWER_SERVICE) as PowerManager
         wakeLock = powerManager.newWakeLock(
@@ -148,51 +294,40 @@ class MainActivity : ComponentActivity() {
             "Bedside:KeepAwake"
         )
         wakeLock?.acquire()
-        requestCallPermissionsAndRole()
     }
 
     override fun onPause() {
         isVisible = false
         BedsideCallController.publishCurrentCall()
+        restoreScreenBrightness()
         wakeLock?.release()
         wakeLock = null
         super.onPause()
     }
 
+    @Deprecated("Deprecated in Android")
     @Suppress("DEPRECATION")
-    private fun requestCallPermissionsAndRole() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            val preferences = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
-            if (!preferences.getBoolean(POST_NOTIFICATIONS_REQUESTED, false)) {
-                preferences.edit().putBoolean(POST_NOTIFICATIONS_REQUESTED, true).apply()
-                requestPermissions(
-                    arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
-                    REQUEST_POST_NOTIFICATIONS
-                )
-                return
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_RECORD_AUDIO) {
+            val request = pendingWebPermissionRequest
+            pendingWebPermissionRequest = null
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                request?.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+            } else {
+                request?.deny()
             }
+            return
         }
-
-        val preferences = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
-        if (preferences.getBoolean(DIALER_ROLE_REQUESTED, false)) return
-
-        val telecomManager = getSystemService(TELECOM_SERVICE) as TelecomManager
-        if (telecomManager.defaultDialerPackage == packageName) return
-
-        val requestIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val roleManager = getSystemService(RoleManager::class.java)
-            if (!roleManager.isRoleAvailable(RoleManager.ROLE_DIALER)) return
-            roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER)
-        } else {
-            Intent(TelecomManager.ACTION_CHANGE_DEFAULT_DIALER)
-                .putExtra(TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME, packageName)
+        if (requestCode == REQUEST_READ_CONTACTS &&
+            grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        ) {
+            BedsideCallController.refreshContactInfo()
         }
-
-        preferences.edit().putBoolean(DIALER_ROLE_REQUESTED, true).apply()
-        startActivityForResult(requestIntent, REQUEST_DIALER_ROLE)
     }
 
     override fun onDestroy() {
@@ -203,11 +338,8 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val PREFERENCES = "bedside_settings"
-        private const val POST_NOTIFICATIONS_REQUESTED = "post_notifications_requested"
-        private const val DIALER_ROLE_REQUESTED = "dialer_role_requested"
-        private const val REQUEST_POST_NOTIFICATIONS = 100
-        private const val REQUEST_DIALER_ROLE = 101
+        private const val REQUEST_READ_CONTACTS = 103
+        private const val REQUEST_RECORD_AUDIO = 104
         private var companionInstance: MainActivity? = null
         @Volatile
         var isVisible = false
@@ -224,12 +356,32 @@ class MainActivity : ComponentActivity() {
             companionInstance?.updateTrack(title, artist, playing, cover, duration, position)
         }
 
-        fun showMessage(title: String, message: String, appName: String) {
-            companionInstance?.showMessage(title, message, appName)
+        fun showMessage(title: String, message: String, appName: String, durationMillis: Long) {
+            companionInstance?.showMessage(title, message, appName, durationMillis)
         }
 
-        fun showCall(visible: Boolean, number: String, state: String) {
-            companionInstance?.showCall(visible, number, state)
+        fun showCall(
+            visible: Boolean,
+            displayName: String,
+            number: String,
+            photoDataUrl: String,
+            state: String,
+            muted: Boolean,
+            speaker: Boolean,
+            connectedAt: Long,
+            canReplyWithText: Boolean
+        ) {
+            companionInstance?.showCall(
+                visible,
+                displayName,
+                number,
+                photoDataUrl,
+                state,
+                muted,
+                speaker,
+                connectedAt,
+                canReplyWithText
+            )
         }
     }
 }

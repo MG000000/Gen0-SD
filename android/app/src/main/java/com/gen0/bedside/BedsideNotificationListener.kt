@@ -63,7 +63,11 @@ class BedsideNotificationListener : NotificationListenerService() {
             ?.mapNotNull { bundle ->
                 val message = bundle.getCharSequence("text")?.toString().orEmpty()
                 val sender = bundle.getCharSequence("sender")?.toString().orEmpty()
-                if (message.isBlank()) null else sender to message
+                if (message.isBlank()) null else Triple(
+                    sender,
+                    message,
+                    bundle.getLong("time", status.postTime)
+                )
             }
             ?.lastOrNull()
 
@@ -75,11 +79,31 @@ class BedsideNotificationListener : NotificationListenerService() {
             ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
 
         if (title.isNotBlank() || message.isNotBlank()) {
-            MainActivity.showMessage(
-                title.ifBlank { "رسالة جديدة" },
-                message,
-                messageApp
+            val displayTitle = title.ifBlank { "رسالة جديدة" }
+            val displayMessage = if (BedsideStore.hideMessageContent(this)) {
+                "محتوى الرسالة مخفي"
+            } else {
+                message
+            }
+            val messageTime = latestMessage?.third ?: status.postTime
+            val eventId = "message:${status.key}:$messageTime:${message.hashCode()}"
+            BedsideStore.addHistory(
+                this,
+                eventId,
+                "message",
+                messageApp.label,
+                displayTitle,
+                displayMessage,
+                messageTime
             )
+            if (BedsideStore.shouldShowMessage(this, messageApp.key)) {
+                MainActivity.showMessage(
+                    displayTitle,
+                    displayMessage,
+                    messageApp.label,
+                    BedsideStore.messageDurationMillis(this)
+                )
+            }
         }
     }
 
@@ -203,14 +227,15 @@ class BedsideNotificationListener : NotificationListenerService() {
     companion object {
         private const val TAG = "BedsideMedia"
         private val MESSAGE_APPS = mapOf(
-            "com.whatsapp" to "WhatsApp",
-            "com.whatsapp.w4b" to "WhatsApp Business",
-            "org.telegram.messenger" to "Telegram",
-            "com.microsoft.office.outlook" to "Outlook",
-            "com.facebook.orca" to "Messenger",
-            "com.android.mms" to "الرسائل",
-            "com.google.android.apps.messaging" to "الرسائل"
+            "com.whatsapp" to MessageApp("WhatsApp", "whatsapp"),
+            "com.whatsapp.w4b" to MessageApp("WhatsApp Business", "whatsapp"),
+            "org.telegram.messenger" to MessageApp("Telegram", "telegram"),
+            "com.microsoft.office.outlook" to MessageApp("Outlook", "outlook"),
+            "com.facebook.orca" to MessageApp("Messenger", "messenger"),
+            "com.android.mms" to MessageApp("الرسائل", "sms"),
+            "com.google.android.apps.messaging" to MessageApp("الرسائل", "sms")
         )
+        private data class MessageApp(val label: String, val key: String)
         @Volatile
         private var serviceInstance: BedsideNotificationListener? = null
 

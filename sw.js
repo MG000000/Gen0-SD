@@ -1,4 +1,4 @@
-const CACHE_NAME = 'stream-deck-v5';
+const CACHE_NAME = 'walkie-talkie-v10';
 const ASSETS = [
   './',
   './index.html',

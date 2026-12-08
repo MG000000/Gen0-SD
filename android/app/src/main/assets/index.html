@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#0d0f17">
-    <meta name="screen-orientation" content="landscape">
+    <meta name="screen-orientation" content="any">
     <link rel="manifest" href="./manifest.json">
-    <title>Stream Deck</title>
+    <title>لاسلكي الفريق</title>
     <style>
         :root {
             --bg: #0d0f17;
@@ -277,6 +277,8 @@
         }
         .call-actions {
             display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
             gap: 18px;
             margin-top: 16px;
         }
@@ -291,6 +293,156 @@
         }
         #answerCall { background: #20a85a; }
         #rejectCall, #hangupCall { background: #d94343; }
+        #quickReplyCall, #muteCall, #speakerCall { background: #3a5a84; }
+        .call-avatar {
+            width: 104px;
+            height: 104px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: #28354a center / cover no-repeat;
+            font-size: 42px;
+        }
+        .call-timer {
+            color: #dce5f5;
+            font-size: 18px;
+            font-variant-numeric: tabular-nums;
+        }
+        .reply-panel, .app-panel {
+            position: fixed;
+            inset: 0;
+            z-index: 30;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+            background: rgba(5, 8, 14, .88);
+        }
+        .reply-panel.show, .app-panel.show {
+            display: flex;
+        }
+        .panel-card {
+            width: min(680px, 96vw);
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 22px;
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            background: #171d2a;
+        }
+        .panel-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .settings-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 12px;
+        }
+        .setting-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: var(--card);
+        }
+        .setting-row input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            accent-color: var(--accent);
+        }
+        .setting-row input[type="time"],
+        .setting-row input[type="range"],
+        .setting-row select,
+        .reply-panel select {
+            max-width: 150px;
+            padding: 7px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            background: #252d3e;
+        }
+        .setting-section-title {
+            margin: 18px 0 8px;
+            color: #a9c1ff;
+            font-size: 14px;
+        }
+        .app-tools {
+            position: fixed;
+            z-index: 12;
+            top: 12px;
+            inset-inline-end: 12px;
+            display: flex;
+            gap: 8px;
+        }
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 55vh;
+            overflow-y: auto;
+        }
+        .history-entry {
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--card);
+        }
+        .history-meta {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            color: var(--sub);
+            font-size: 12px;
+        }
+        .history-title {
+            margin-top: 4px;
+            font-weight: 700;
+        }
+        .history-message {
+            margin-top: 3px;
+            color: var(--sub);
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+        .night-mode .date {
+            display: none;
+        }
+        .night-mode .now-playing {
+            box-shadow: none;
+        }
+        body.night-clock-only .top-status {
+            display: none;
+        }
+        body.hide-clock .clock {
+            display: none;
+        }
+        body.hide-date .date {
+            display: none;
+        }
+        body.hide-music .top-status {
+            display: none;
+        }
+        body.hide-clock.hide-date .header {
+            display: none;
+        }
+        body.music-first .top-status {
+            order: 1;
+        }
+        body.music-first .header {
+            order: 2;
+        }
+        body.music-first .incoming {
+            order: 3;
+        }
+        input, select {
+            user-select: text;
+        }
         body {
             min-height: 100vh;
             padding: clamp(14px, 4vh, 30px) 20px;
@@ -517,9 +669,364 @@
                 height: 72px;
             }
         }
+        body.radio-mode {
+            padding: 0;
+            overflow: hidden;
+            background: #0b1118;
+        }
+        body.radio-mode > :not(#radioApp) {
+            display: none !important;
+        }
+        #radioApp {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 22px;
+            overflow-y: auto;
+            padding: max(24px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom));
+            background:
+                radial-gradient(ellipse at 50% 20%, rgba(32, 185, 90, .15), transparent 55%),
+                #0b1118;
+        }
+        .radio-header, .radio-card {
+            width: min(560px, 100%);
+        }
+        .radio-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .radio-brand {
+            font-size: 19px;
+            font-weight: 800;
+        }
+        .radio-status {
+            color: #a9b5c5;
+            font-size: 13px;
+        }
+        .radio-card {
+            padding: clamp(20px, 5vw, 34px);
+            border: 1px solid rgba(255,255,255,.1);
+            border-radius: 26px;
+            background: rgba(23, 31, 42, .94);
+            box-shadow: 0 18px 55px rgba(0,0,0,.32);
+        }
+        .radio-card h1, .radio-card h2 {
+            margin-bottom: 8px;
+        }
+        .radio-copy {
+            margin-bottom: 22px;
+            color: #a9b5c5;
+            line-height: 1.7;
+        }
+        .radio-field {
+            display: grid;
+            gap: 8px;
+            margin: 16px 0;
+            color: #d7dfeb;
+            font-size: 14px;
+            font-weight: 700;
+        }
+        .radio-field input {
+            width: 100%;
+            min-height: 48px;
+            padding: 10px 14px;
+            border: 1px solid rgba(255,255,255,.14);
+            border-radius: 13px;
+            outline: none;
+            color: #fff;
+            background: #101722;
+            font: inherit;
+        }
+        .radio-field input:focus {
+            border-color: #31c76a;
+        }
+        .radio-actions {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            margin-top: 20px;
+        }
+        .radio-button {
+            min-height: 50px;
+            padding: 12px 16px;
+            border: 1px solid rgba(255,255,255,.12);
+            border-radius: 14px;
+            color: #fff;
+            background: #273446;
+            font: inherit;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .radio-button:disabled {
+            cursor: wait;
+            opacity: .55;
+        }
+        .radio-button.primary {
+            border-color: transparent;
+            background: #159447;
+        }
+        .radio-error {
+            min-height: 24px;
+            margin-top: 14px;
+            color: #ff9a9a;
+            line-height: 1.5;
+        }
+        .radio-team-code {
+            display: flex;
+            gap: 8px;
+            margin: 18px 0;
+        }
+        .radio-team-code input {
+            min-width: 0;
+            flex: 1;
+            padding: 12px;
+            border: 1px solid rgba(255,255,255,.13);
+            border-radius: 12px;
+            color: #8df0ad;
+            background: #101722;
+            direction: ltr;
+            font: 700 16px/1.3 ui-monospace, monospace;
+            text-align: center;
+        }
+        .radio-members {
+            display: grid;
+            gap: 8px;
+            margin: 18px 0;
+            padding: 0;
+            list-style: none;
+        }
+        .radio-members li {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: rgba(255,255,255,.05);
+        }
+        .radio-team-list {
+            margin-top: 20px;
+        }
+        .radio-team-list h2, .radio-requests h3 {
+            margin-bottom: 10px;
+        }
+        .radio-team-entry {
+            display: grid !important;
+            grid-template-columns: minmax(0, 1fr) auto auto;
+            gap: 8px !important;
+        }
+        .radio-team-details {
+            min-width: 0;
+        }
+        .radio-team-name {
+            overflow-wrap: anywhere;
+            font-weight: 800;
+        }
+        .radio-team-meta {
+            margin-top: 3px;
+            color: #a9b5c5;
+            font-size: 12px;
+            direction: ltr;
+            text-align: right;
+        }
+        .radio-team-entry .radio-button {
+            min-height: 42px;
+            padding: 8px 11px;
+            font-size: 13px;
+        }
+        .radio-empty {
+            color: #a9b5c5;
+            font-size: 13px;
+        }
+        .radio-requests {
+            margin-top: 22px;
+            padding-top: 16px;
+            border-top: 1px solid rgba(255,255,255,.1);
+        }
+        .radio-request-entry {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .radio-request-actions {
+            display: flex;
+            gap: 8px;
+        }
+        .radio-request-actions .radio-button {
+            min-height: 40px;
+            padding: 8px 12px;
+            font-size: 13px;
+        }
+        .radio-button.danger {
+            color: #ffb0b0;
+            background: rgba(210, 55, 55, .13);
+        }
+        .radio-member-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: #36cf70;
+        }
+        .radio-member-self {
+            margin-inline-start: auto;
+            color: #9eabbc;
+            font-size: 12px;
+        }
+        .push-to-talk {
+            width: min(230px, 62vw);
+            aspect-ratio: 1;
+            display: grid;
+            place-items: center;
+            margin: 22px auto 10px;
+            border: 8px solid rgba(255,255,255,.09);
+            border-radius: 50%;
+            color: #fff;
+            background: linear-gradient(145deg, #24c765, #11783a);
+            box-shadow: 0 12px 40px rgba(18, 176, 76, .25);
+            font: inherit;
+            font-size: 23px;
+            font-weight: 900;
+            touch-action: none;
+            user-select: none;
+            cursor: pointer;
+        }
+        .push-to-talk:disabled {
+            filter: grayscale(.8);
+            opacity: .55;
+            cursor: not-allowed;
+        }
+        .push-to-talk.talking {
+            transform: scale(.96);
+            border-color: rgba(255,255,255,.35);
+            background: linear-gradient(145deg, #f29c38, #d95322);
+            box-shadow: 0 12px 40px rgba(224, 96, 38, .3);
+        }
+        .radio-hint {
+            color: #a9b5c5;
+            text-align: center;
+        }
+        .radio-leave {
+            width: 100%;
+            margin-top: 12px;
+            color: #ffb0b0;
+            background: rgba(210, 55, 55, .13);
+        }
+        .radio-hidden {
+            display: none !important;
+        }
+        @media (max-width: 420px) {
+            #radioApp {
+                gap: 16px;
+                padding-inline: 12px;
+            }
+            .radio-actions {
+                grid-template-columns: 1fr;
+            }
+            .radio-card {
+                border-radius: 20px;
+            }
+            .radio-team-entry {
+                grid-template-columns: 1fr 1fr;
+            }
+            .radio-team-details {
+                grid-column: 1 / -1;
+            }
+        }
+        @media (orientation: landscape) and (max-height: 560px) {
+            #radioApp {
+                gap: 12px;
+                padding: 12px 18px;
+            }
+            .radio-card {
+                max-height: calc(100vh - 56px);
+                overflow-y: auto;
+                padding: 18px;
+            }
+            .push-to-talk {
+                width: min(190px, 38vh);
+                margin: 12px auto 6px;
+            }
+        }
     </style>
 </head>
 <body>
+    <main id="radioApp">
+        <header class="radio-header">
+            <div class="radio-brand">📻 لاسلكي الفريق</div>
+            <div class="radio-status" id="radioStatus" role="status">جاهز</div>
+        </header>
+        <section class="radio-card" id="radioSetup">
+            <h1>اتصل بفريقك</h1>
+            <p class="radio-copy">أنشئ فريقًا وشارك كوده، أو انضم لفريق موجود. اضغط مطولًا على زر التحدث لإرسال صوتك. يحتاج كل جهاز إلى الإنترنت والميكروفون، ويظل الفريق متاحًا ما دام منشئه متصلًا.</p>
+            <label class="radio-field" for="radioName">
+                اسمك في الفريق
+                <input id="radioName" maxlength="24" autocomplete="nickname" placeholder="اكتب اسمك">
+            </label>
+            <section class="radio-team-list" aria-labelledby="savedTeamsHeading">
+                <h2 id="savedTeamsHeading">تيماتي</h2>
+                <ul class="radio-members" id="savedTeamList"></ul>
+                <p class="radio-empty" id="savedTeamEmpty">لسه مفيش تيمات محفوظة على الجهاز.</p>
+            </section>
+            <div class="radio-actions">
+                <button type="button" class="radio-button primary" id="createTeam">إنشاء فريق</button>
+                <button type="button" class="radio-button" id="showJoinForm">انضم لفريق</button>
+            </div>
+            <div id="createForm" class="radio-hidden">
+                <label class="radio-field" for="teamNameInput">
+                    اسم الفريق
+                    <input id="teamNameInput" maxlength="32" autocomplete="off" placeholder="مثال: فريق الشغل">
+                </label>
+                <button type="button" class="radio-button primary" id="confirmCreateTeam">تأكيد إنشاء الفريق</button>
+            </div>
+            <div id="joinForm" class="radio-hidden">
+                <label class="radio-field" for="teamCodeInput">
+                    كود الفريق
+                    <input id="teamCodeInput" maxlength="64" autocomplete="off" autocapitalize="off" placeholder="الصق كود الفريق">
+                </label>
+                <button type="button" class="radio-button primary" id="joinTeam">اتصال بالفريق</button>
+            </div>
+            <div class="radio-error" id="radioError" aria-live="polite"></div>
+        </section>
+        <section class="radio-card radio-hidden" id="radioRoom">
+            <div id="roomConnecting">
+                <h2>جارٍ الاتصال...</h2>
+                <p class="radio-copy" id="roomConnectingText">اسمح باستخدام الميكروفون وانتظر اتصال الإنترنت.</p>
+                <button type="button" class="radio-button" id="cancelConnection">إلغاء الاتصال</button>
+            </div>
+            <div id="roomConnected" class="radio-hidden">
+                <h2 id="roomTitle">فريقك</h2>
+                <p class="radio-copy">شارك هذا الكود مع أعضاء الفريق للانضمام. يظل الفريق متاحًا ما دام منشئه متصلًا.</p>
+                <div class="radio-team-code">
+                    <input id="teamCodeDisplay" readonly aria-label="كود الفريق">
+                    <button type="button" class="radio-button" id="copyTeamCode">نسخ</button>
+                </div>
+                <h3>الأعضاء <span id="memberCount"></span></h3>
+                <ul class="radio-members" id="memberList" aria-live="polite"></ul>
+                <section id="radioRequests" class="radio-requests radio-hidden" aria-labelledby="radioRequestsHeading">
+                    <h3 id="radioRequestsHeading">طلبات الانضمام <span id="requestCount"></span></h3>
+                    <ul class="radio-members" id="requestList" aria-live="polite"></ul>
+                    <p class="radio-empty" id="requestEmpty">لا توجد طلبات معلقة.</p>
+                </section>
+                <button type="button" class="push-to-talk" id="pushToTalk" disabled aria-pressed="false">اضغط للتحدث</button>
+                <p class="radio-hint" id="talkHint">اضغط مطولًا للتحدث، واترك الزر للاستماع</p>
+                <button type="button" class="radio-button radio-leave" id="leaveTeam">مغادرة الفريق</button>
+                <button type="button" class="radio-button danger radio-leave radio-hidden" id="deleteTeam">حذف الفريق وإنهاؤه للجميع</button>
+            </div>
+            <div class="radio-error" id="roomError" aria-live="polite"></div>
+            <div id="remoteAudio" class="radio-hidden" aria-hidden="true"></div>
+        </section>
+    </main>
+    <nav class="app-tools" aria-label="أدوات التطبيق">
+        <button type="button" class="icon-btn" id="historyButton">السجل</button>
+        <button type="button" class="icon-btn" id="dndButton" aria-pressed="false">عدم الإزعاج</button>
+        <button type="button" class="icon-btn" id="settingsButton">الإعدادات</button>
+    </nav>
     <header class="header">
         <div>
             <div class="clock"><span id="clock">12:00</span><span class="clock-period" id="clockPeriod">AM</span></div>
@@ -563,30 +1070,846 @@
 
     <section class="call-screen" id="callScreen" aria-live="assertive">
         <h2 id="callHeading">مكالمة واردة</h2>
+        <div class="call-avatar" id="callAvatar">👤</div>
+        <div class="call-title" id="callTitle">رقم غير معروف</div>
         <div class="call-number" id="callNumber">رقم غير معروف</div>
         <div class="call-state" id="callState">مكالمة واردة</div>
+        <div class="call-timer" id="callTimer"></div>
         <div class="call-actions">
             <button type="button" id="answerCall">رد</button>
             <button type="button" id="rejectCall">رفض</button>
+            <button type="button" id="quickReplyCall">رد برسالة</button>
+            <button type="button" id="muteCall">كتم الميكروفون</button>
+            <button type="button" id="speakerCall">مكبر الصوت</button>
             <button type="button" id="hangupCall">إنهاء</button>
+        </div>
+        <div class="reply-panel" id="replyPanel">
+            <div class="panel-card">
+                <h3>رد برسالة نصية ورفض المكالمة</h3>
+                <p>لن تُرسل الرسالة إلا عند الضغط على زر الإرسال.</p>
+                <select id="quickReplyText">
+                    <option value="مشغول الآن، سأتصل بك لاحقاً.">مشغول الآن، سأتصل بك لاحقاً</option>
+                    <option value="لا أستطيع الرد الآن.">لا أستطيع الرد الآن</option>
+                    <option value="سأتواصل معك لاحقاً.">سأتواصل معك لاحقاً</option>
+                </select>
+                <div class="call-actions">
+                    <button type="button" id="sendQuickReply">إرسال الرسالة ورفض المكالمة</button>
+                    <button type="button" id="cancelQuickReply">إلغاء</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="app-panel" id="dndPanel" aria-label="عدم الإزعاج المؤقت">
+        <div class="panel-card">
+            <div class="panel-heading">
+                <h2>عدم الإزعاج المؤقت</h2>
+                <button type="button" class="icon-btn" data-close-panel="dndPanel">إغلاق</button>
+            </div>
+            <p class="history-message">إيقاف بطاقات الرسائل مؤقتًا. المكالمات تظل ظاهرة.</p>
+            <div class="call-actions">
+                <button type="button" class="icon-btn" data-quiet-minutes="15">15 دقيقة</button>
+                <button type="button" class="icon-btn" data-quiet-minutes="30">30 دقيقة</button>
+                <button type="button" class="icon-btn" data-quiet-minutes="60">ساعة</button>
+                <button type="button" class="icon-btn" data-quiet-minutes="0">إيقاف الهدوء</button>
+            </div>
+        </div>
+    </section>
+
+    <section class="app-panel" id="settingsPanel" aria-label="إعدادات التطبيق">
+        <div class="panel-card">
+            <div class="panel-heading">
+                <h2>الإعدادات</h2>
+                <button type="button" class="icon-btn" data-close-panel="settingsPanel">إغلاق</button>
+            </div>
+            <h3 class="setting-section-title">إشعارات التطبيقات</h3>
+            <div class="settings-grid">
+                <label class="setting-row">WhatsApp <input type="checkbox" id="notifyWhatsapp"></label>
+                <label class="setting-row">Telegram <input type="checkbox" id="notifyTelegram"></label>
+                <label class="setting-row">Outlook <input type="checkbox" id="notifyOutlook"></label>
+                <label class="setting-row">Messenger <input type="checkbox" id="notifyMessenger"></label>
+                <label class="setting-row">الرسائل النصية <input type="checkbox" id="notifySms"></label>
+                <label class="setting-row">مدة ظهور الرسالة
+                    <select id="messageDuration">
+                        <option value="3">3 ثوانٍ</option>
+                        <option value="5">5 ثوانٍ</option>
+                        <option value="8">8 ثوانٍ</option>
+                        <option value="12">12 ثانية</option>
+                        <option value="20">20 ثانية</option>
+                    </select>
+                </label>
+            </div>
+            <h3 class="setting-section-title">ساعات الهدوء</h3>
+            <div class="settings-grid">
+                <label class="setting-row">تفعيل ساعات الهدوء <input type="checkbox" id="quietEnabled"></label>
+                <label class="setting-row">من <input type="time" id="quietStart"></label>
+                <label class="setting-row">إلى <input type="time" id="quietEnd"></label>
+            </div>
+            <p class="history-message">ساعات الهدوء توقف بطاقات الرسائل فقط، ولا تمنع ظهور المكالمات.</p>
+            <h3 class="setting-section-title">الوضع الليلي</h3>
+            <div class="settings-grid">
+                <label class="setting-row">تعتيم تلقائي وإخفاء التاريخ <input type="checkbox" id="nightEnabled"></label>
+                <label class="setting-row">شاشة الساعة فقط ليلًا <input type="checkbox" id="nightClockOnly"></label>
+                <label class="setting-row">أيام الأسبوع، من <input type="time" id="weekdayNightStart"></label>
+                <label class="setting-row">أيام الأسبوع، إلى <input type="time" id="weekdayNightEnd"></label>
+                <label class="setting-row">العطلة (الجمعة والسبت)، من <input type="time" id="weekendNightStart"></label>
+                <label class="setting-row">العطلة (الجمعة والسبت)، إلى <input type="time" id="weekendNightEnd"></label>
+                <label class="setting-row">سطوع الليل <input type="range" id="nightBrightness" min="5" max="60" value="12"></label>
+            </div>
+            <p class="history-message">التعتيم يتدرج خلال ثانيتين تقريبًا، ويمكن إخفاء بطاقة الموسيقى ليلًا بوضع الساعة فقط.</p>
+            <h3 class="setting-section-title">الشاشة الرئيسية</h3>
+            <div class="settings-grid">
+                <label class="setting-row">إظهار الساعة <input type="checkbox" id="showClock"></label>
+                <label class="setting-row">إظهار التاريخ <input type="checkbox" id="showDate"></label>
+                <label class="setting-row">إظهار مشغل الموسيقى <input type="checkbox" id="showMusic"></label>
+                <label class="setting-row">ترتيب العناصر
+                    <select id="homeOrder">
+                        <option value="clock-first">الساعة ثم الموسيقى</option>
+                        <option value="music-first">الموسيقى ثم الساعة</option>
+                    </select>
+                </label>
+            </div>
+            <h3 class="setting-section-title">الخصوصية</h3>
+            <div class="settings-grid">
+                <label class="setting-row">إخفاء نص الرسائل <input type="checkbox" id="hideMessageContent"></label>
+            </div>
+            <p class="history-message">عند تفعيل الإخفاء، تُحفظ الرسائل الجديدة في السجل دون نصها.</p>
+            <h3 class="setting-section-title">المكالمات</h3>
+            <div class="settings-grid">
+                <label class="setting-row">اسم وصورة جهة الاتصال <input type="checkbox" id="contactInfoEnabled"></label>
+                <label class="setting-row">الرد السريع برسالة <input type="checkbox" id="quickReplyEnabled"></label>
+            </div>
+            <p class="history-message">يُطلب إذن جهات الاتصال عند تفعيل عرض الاسم والصورة. الرد السريع يظهر فقط إذا كان مدعومًا.</p>
+            <div class="call-actions">
+                <button type="button" class="icon-btn" id="saveSettings">حفظ الإعدادات</button>
+            </div>
+        </div>
+    </section>
+
+    <section class="app-panel" id="historyPanel" aria-label="سجل المكالمات والرسائل">
+        <div class="panel-card">
+            <div class="panel-heading">
+                <h2>سجل المكالمات والرسائل</h2>
+                <button type="button" class="icon-btn" data-close-panel="historyPanel">إغلاق</button>
+            </div>
+            <div class="history-list" id="historyList"></div>
+            <div class="call-actions">
+                <button type="button" class="icon-btn" id="clearHistory">مسح السجل</button>
+            </div>
         </div>
     </section>
 
     <div class="toast" id="toast" role="status"></div>
 
+    <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
     <script>
+        document.body.classList.add('radio-mode');
+        const radioStatus = document.getElementById('radioStatus');
+        const radioSetup = document.getElementById('radioSetup');
+        const radioRoom = document.getElementById('radioRoom');
+        const radioError = document.getElementById('radioError');
+        const roomError = document.getElementById('roomError');
+        const radioNameInput = document.getElementById('radioName');
+        const teamNameInput = document.getElementById('teamNameInput');
+        const savedTeamList = document.getElementById('savedTeamList');
+        const savedTeamEmpty = document.getElementById('savedTeamEmpty');
+        const createForm = document.getElementById('createForm');
+        const joinForm = document.getElementById('joinForm');
+        const roomConnecting = document.getElementById('roomConnecting');
+        const roomConnected = document.getElementById('roomConnected');
+        const teamCodeDisplay = document.getElementById('teamCodeDisplay');
+        const memberList = document.getElementById('memberList');
+        const memberCount = document.getElementById('memberCount');
+        const radioRequests = document.getElementById('radioRequests');
+        const requestList = document.getElementById('requestList');
+        const requestEmpty = document.getElementById('requestEmpty');
+        const requestCount = document.getElementById('requestCount');
+        const pushToTalk = document.getElementById('pushToTalk');
+        const talkHint = document.getElementById('talkHint');
+        const remoteAudio = document.getElementById('remoteAudio');
+        const radioMembers = new Map();
+        const radioConnections = new Map();
+        const pendingJoinRequests = new Map();
+        const radioCalls = new Map();
+        const remoteAudioElements = new Map();
+        let radioPeer = null;
+        let radioMode = '';
+        let radioName = '';
+        let radioTeamName = '';
+        let localRadioStream = null;
+        let radioConnected = false;
+        let radioIsHost = false;
+        let radioDeleting = false;
+        let radioTeamCode = '';
+        let radioAttempt = 0;
+        let savedTeams = readSavedTeams();
+
+        try {
+            radioNameInput.value = localStorage.getItem('walkie-talkie-name') || '';
+        } catch (error) {
+            console.warn('تعذر قراءة الاسم المحفوظ', error);
+        }
+
+        function setRadioStatus(message) {
+            radioStatus.textContent = message;
+        }
+
+        function setRadioError(message, inRoom = false) {
+            (inRoom ? roomError : radioError).textContent = message;
+        }
+
+        function readSavedTeams() {
+            try {
+                const records = JSON.parse(localStorage.getItem('walkie-talkie-teams') || '[]');
+                if (!Array.isArray(records)) return [];
+                return records.filter((team) =>
+                    team && typeof team.code === 'string' &&
+                    typeof team.name === 'string' &&
+                    (team.role === 'owner' || team.role === 'member')
+                );
+            } catch (error) {
+                console.error('تعذر قراءة قائمة الفرق المحفوظة', error);
+                return [];
+            }
+        }
+
+        function persistSavedTeams() {
+            try {
+                localStorage.setItem('walkie-talkie-teams', JSON.stringify(savedTeams));
+            } catch (error) {
+                console.error('تعذر حفظ قائمة الفرق', error);
+                setRadioError('تعذر حفظ قائمة الفرق على هذا الجهاز.', radioConnected);
+            }
+            renderSavedTeams();
+        }
+
+        function saveTeamRecord(team) {
+            const existingIndex = savedTeams.findIndex((entry) => entry.code === team.code);
+            if (existingIndex === -1) {
+                savedTeams.push(team);
+            } else {
+                savedTeams[existingIndex] = team;
+            }
+            persistSavedTeams();
+        }
+
+        function removeTeamRecord(code) {
+            savedTeams = savedTeams.filter((team) => team.code !== code);
+            persistSavedTeams();
+        }
+
+        function renderSavedTeams() {
+            savedTeamList.replaceChildren();
+            savedTeamEmpty.classList.toggle('radio-hidden', savedTeams.length > 0);
+            savedTeams.forEach((team) => {
+                const item = document.createElement('li');
+                item.className = 'radio-team-entry';
+                const details = document.createElement('div');
+                details.className = 'radio-team-details';
+                const name = document.createElement('div');
+                name.className = 'radio-team-name';
+                name.textContent = team.name;
+                const meta = document.createElement('div');
+                meta.className = 'radio-team-meta';
+                meta.textContent = (team.role === 'owner' ? 'منشئ الفريق' : 'عضو') + ' · ' + team.code;
+                details.append(name, meta);
+                const open = document.createElement('button');
+                open.type = 'button';
+                open.className = 'radio-button primary';
+                open.textContent = team.role === 'owner' ? 'فتح كمنشئ' : 'طلب انضمام';
+                open.addEventListener('click', () => {
+                    startRadio(team.role === 'owner' ? 'owner' : 'member', team);
+                });
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'radio-button danger';
+                remove.textContent = 'إزالة';
+                remove.setAttribute('aria-label', 'إزالة ' + team.name + ' من القائمة');
+                remove.addEventListener('click', () => {
+                    if (!window.confirm('إزالة ' + team.name + ' من قائمتك على هذا الجهاز؟')) return;
+                    removeTeamRecord(team.code);
+                });
+                item.append(details, open, remove);
+                savedTeamList.append(item);
+            });
+        }
+
+        function renderRadioMembers() {
+            memberList.replaceChildren();
+            const members = Array.from(radioMembers.entries())
+                .sort((left, right) => left[1].localeCompare(right[1], 'ar'));
+            memberCount.textContent = '(' + members.length + ')';
+            members.forEach(([peerId, name]) => {
+                const item = document.createElement('li');
+                const dot = document.createElement('span');
+                dot.className = 'radio-member-dot';
+                const label = document.createElement('span');
+                label.textContent = name;
+                item.append(dot, label);
+                if (radioPeer && peerId === radioPeer.id) {
+                    const self = document.createElement('span');
+                    self.className = 'radio-member-self';
+                    self.textContent = 'أنت';
+                    item.append(self);
+                }
+                memberList.append(item);
+            });
+        }
+
+        renderSavedTeams();
+
+        function showRadioRoom(code) {
+            radioSetup.classList.add('radio-hidden');
+            radioRoom.classList.remove('radio-hidden');
+            roomConnecting.classList.add('radio-hidden');
+            roomConnected.classList.remove('radio-hidden');
+            radioError.textContent = '';
+            roomError.textContent = '';
+            teamCodeDisplay.value = code;
+            radioTeamCode = code;
+            document.getElementById('roomTitle').textContent = radioTeamName;
+            document.getElementById('deleteTeam').classList.toggle('radio-hidden', !radioIsHost);
+            pushToTalk.disabled = false;
+            setRadioStatus('متصل');
+            renderRadioMembers();
+            renderJoinRequests();
+        }
+
+        function renderJoinRequests() {
+            radioRequests.classList.toggle('radio-hidden', !radioIsHost);
+            requestList.replaceChildren();
+            requestCount.textContent = '(' + pendingJoinRequests.size + ')';
+            requestEmpty.classList.toggle('radio-hidden', pendingJoinRequests.size > 0);
+            pendingJoinRequests.forEach((request, peerId) => {
+                const item = document.createElement('li');
+                item.className = 'radio-request-entry';
+                const name = document.createElement('span');
+                name.textContent = request.name;
+                const actions = document.createElement('div');
+                actions.className = 'radio-request-actions';
+                const approve = document.createElement('button');
+                approve.type = 'button';
+                approve.className = 'radio-button primary';
+                approve.textContent = 'موافقة';
+                approve.addEventListener('click', () => approveJoinRequest(peerId));
+                const reject = document.createElement('button');
+                reject.type = 'button';
+                reject.className = 'radio-button danger';
+                reject.textContent = 'رفض';
+                reject.addEventListener('click', () => rejectJoinRequest(peerId));
+                actions.append(approve, reject);
+                item.append(name, actions);
+                requestList.append(item);
+            });
+        }
+
+        function approveJoinRequest(peerId) {
+            const request = pendingJoinRequests.get(peerId);
+            if (!request || !request.connection.open || radioDeleting) return;
+            pendingJoinRequests.delete(peerId);
+            radioMembers.set(peerId, request.name);
+            sendRadioRoster(request.connection);
+            radioConnections.forEach((connection, memberId) => {
+                if (memberId !== peerId && radioMembers.has(memberId) && connection.open) {
+                    connection.send({ type: 'member-joined', id: peerId, name: request.name });
+                }
+            });
+            renderRadioMembers();
+            renderJoinRequests();
+        }
+
+        function rejectJoinRequest(peerId) {
+            const request = pendingJoinRequests.get(peerId);
+            if (!request) return;
+            pendingJoinRequests.delete(peerId);
+            request.connection.send({ type: 'join-rejected' });
+            renderJoinRequests();
+            setTimeout(() => {
+                if (radioConnections.get(peerId) === request.connection) {
+                    radioConnections.delete(peerId);
+                    request.connection.close();
+                }
+            }, 350);
+        }
+
+        function attachRemoteAudio(call, stream) {
+            let audio = remoteAudioElements.get(call.peer);
+            if (!audio) {
+                audio = document.createElement('audio');
+                audio.autoplay = true;
+                audio.playsInline = true;
+                audio.dataset.peerId = call.peer;
+                remoteAudio.append(audio);
+                remoteAudioElements.set(call.peer, audio);
+            }
+            audio.srcObject = stream;
+            audio.play().catch((error) => {
+                console.warn('تعذر تشغيل صوت العضو', error);
+                setRadioError('تعذر تشغيل الصوت الوارد. تأكد من مستوى الصوت واضغط على الشاشة.', true);
+            });
+        }
+
+        function removeRadioCall(peerId, closeCall = false) {
+            const call = radioCalls.get(peerId);
+            if (call) {
+                radioCalls.delete(peerId);
+                if (closeCall) call.close();
+            }
+            const audio = remoteAudioElements.get(peerId);
+            if (audio) {
+                audio.srcObject = null;
+                audio.remove();
+                remoteAudioElements.delete(peerId);
+            }
+        }
+
+        function handleRadioCall(call) {
+            if (!localRadioStream) {
+                call.close();
+                return;
+            }
+            if (radioCalls.has(call.peer)) {
+                call.close();
+                return;
+            }
+            radioCalls.set(call.peer, call);
+            call.answer(localRadioStream);
+            call.on('stream', (stream) => attachRemoteAudio(call, stream));
+            call.on('close', () => removeRadioCall(call.peer));
+            call.on('error', (error) => {
+                console.error('تعذر الاتصال الصوتي', error);
+                removeRadioCall(call.peer);
+            });
+        }
+
+        function callRadioMember(peerId) {
+            if (!radioPeer || !localRadioStream || peerId === radioPeer.id || radioCalls.has(peerId)) return;
+            const call = radioPeer.call(peerId, localRadioStream);
+            if (!call) {
+                setRadioError('تعذر بدء الاتصال الصوتي مع أحد أعضاء الفريق.', true);
+                return;
+            }
+            radioCalls.set(peerId, call);
+            call.on('stream', (stream) => attachRemoteAudio(call, stream));
+            call.on('close', () => removeRadioCall(peerId));
+            call.on('error', (error) => {
+                console.error('تعذر الاتصال الصوتي', error);
+                removeRadioCall(peerId);
+            });
+        }
+
+        function sendRadioRoster(connection) {
+            connection.send({
+                type: 'roster',
+                teamName: radioTeamName,
+                members: Array.from(radioMembers.entries()).map(([id, name]) => ({ id, name }))
+            });
+        }
+
+        function handleHostConnection(connection) {
+            radioConnections.set(connection.peer, connection);
+            connection.on('data', (message) => {
+                if (!message || typeof message !== 'object') return;
+                if (radioDeleting) {
+                    connection.send({ type: 'team-deleted' });
+                    return;
+                }
+                if (message.type !== 'join-request') return;
+                const name = typeof message.name === 'string'
+                    ? message.name.trim().slice(0, 24)
+                    : '';
+                if (!name) return;
+                if (radioMembers.has(connection.peer)) {
+                    sendRadioRoster(connection);
+                    return;
+                }
+                pendingJoinRequests.set(connection.peer, { name, connection });
+                setRadioStatus('طلب انضمام جديد');
+                renderJoinRequests();
+            });
+            connection.on('close', () => {
+                radioConnections.delete(connection.peer);
+                pendingJoinRequests.delete(connection.peer);
+                if (radioMembers.delete(connection.peer)) {
+                    removeRadioCall(connection.peer, true);
+                    radioConnections.forEach((other) => {
+                        if (radioMembers.has(other.peer) && other.open) {
+                            other.send({ type: 'member-left', id: connection.peer });
+                        }
+                    });
+                    renderRadioMembers();
+                }
+                renderJoinRequests();
+            });
+            connection.on('error', (error) => {
+                console.error('تعذر اتصال عضو الفريق', error);
+                pendingJoinRequests.delete(connection.peer);
+                renderJoinRequests();
+                setRadioError('انقطع اتصال أحد أعضاء الفريق.', true);
+            });
+        }
+
+        function connectToTeamHost(peer, teamCode) {
+            const connection = peer.connect(teamCode, { reliable: true });
+            connection.on('open', () => {
+                connection.send({ type: 'join-request', name: radioName });
+                setRadioStatus('في انتظار موافقة منشئ الفريق...');
+                document.getElementById('roomConnectingText').textContent =
+                    'تم إرسال طلبك. انتظر موافقة منشئ الفريق.';
+            });
+            connection.on('data', (message) => {
+                if (!message || typeof message !== 'object') return;
+                if (message.type === 'roster' && Array.isArray(message.members)) {
+                    radioMembers.clear();
+                    message.members.forEach((member) => {
+                        if (member && typeof member.id === 'string' && typeof member.name === 'string') {
+                            radioMembers.set(member.id, member.name.slice(0, 24));
+                        }
+                    });
+                    radioTeamName = typeof message.teamName === 'string' && message.teamName
+                        ? message.teamName.slice(0, 32)
+                        : 'فريق ' + teamCode.slice(0, 8);
+                    radioConnected = true;
+                    radioIsHost = false;
+                    showRadioRoom(teamCode);
+                    saveTeamRecord({ code: teamCode, name: radioTeamName, role: 'member' });
+                    radioMembers.forEach((_, id) => callRadioMember(id));
+                } else if (message.type === 'join-rejected') {
+                    stopRadio('منشئ الفريق رفض طلب الانضمام.');
+                } else if (message.type === 'team-deleted') {
+                    removeTeamRecord(teamCode);
+                    stopRadio('منشئ الفريق أنهى هذا التيم.');
+                } else if (message.type === 'member-joined' &&
+                    typeof message.id === 'string' && typeof message.name === 'string') {
+                    radioMembers.set(message.id, message.name.slice(0, 24));
+                    renderRadioMembers();
+                } else if (message.type === 'member-left' && typeof message.id === 'string') {
+                    radioMembers.delete(message.id);
+                    removeRadioCall(message.id, true);
+                    renderRadioMembers();
+                }
+            });
+            connection.on('close', () => {
+                if (radioPeer === peer) {
+                    stopRadio(radioConnected
+                        ? 'انقطع اتصال قائد الفريق.'
+                        : 'انقطع الاتصال قبل وصول رد المنشئ.');
+                }
+            });
+            connection.on('error', (error) => {
+                console.error('تعذر الاتصال بالفريق', error);
+                if (radioConnected) {
+                    setRadioError('تعذر الاتصال بأحد أعضاء الفريق.', true);
+                } else {
+                    stopRadio('تعذر الاتصال بالفريق. راجع الكود أو تأكد أن منشئ الفريق متصل.');
+                }
+            });
+        }
+
+        function handleRadioPeerError(error) {
+            console.error('خطأ اتصال لاسلكي', error);
+            if (radioConnected) {
+                setRadioError('انقطع اتصال أحد الأجهزة. انتظر قليلًا أو أعد الانضمام.', true);
+                return;
+            }
+            if (error.type === 'unavailable-id') {
+                stopRadio('هذا التيم مفتوح بالفعل من جهاز آخر.');
+            } else if (error.type === 'peer-unavailable') {
+                stopRadio('لم يتم العثور على الفريق. تحقق من الكود أو تأكد أن منشئه متصل.');
+            } else if (error.type === 'network' || error.type === 'socket-error' ||
+                error.type === 'server-error' || error.type === 'disconnected') {
+                stopRadio('تعذر الاتصال بخدمة الربط. تحقق من الإنترنت وحاول مرة أخرى.');
+            } else {
+                stopRadio('حدث خطأ أثناء الاتصال. حاول مرة أخرى.');
+            }
+        }
+
+        async function startRadio(mode, teamRecord = null) {
+            radioError.textContent = '';
+            roomError.textContent = '';
+            radioName = radioNameInput.value.trim().slice(0, 24);
+            if (!radioName) {
+                setRadioError('اكتب اسمك أولًا.');
+                radioNameInput.focus();
+                return;
+            }
+            const isCreating = mode === 'create';
+            const isHost = isCreating || mode === 'owner';
+            const teamCode = mode === 'owner' || mode === 'member'
+                ? teamRecord.code
+                : mode === 'join' ? document.getElementById('teamCodeInput').value.trim() : '';
+            const teamName = isCreating
+                ? teamNameInput.value.trim().slice(0, 32)
+                : teamRecord ? teamRecord.name : '';
+            if (isCreating && !teamName) {
+                setRadioError('اكتب اسمًا للفريق.');
+                teamNameInput.focus();
+                return;
+            }
+            if ((mode === 'join' || mode === 'member') && !teamCode) {
+                setRadioError('اكتب كود الفريق للانضمام.');
+                return;
+            }
+            if (typeof window.Peer !== 'function') {
+                setRadioError('تعذر تحميل خدمة الاتصال. تأكد من الإنترنت ثم أعد فتح التطبيق.');
+                return;
+            }
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                setRadioError('المتصفح لا يدعم الميكروفون هنا. افتح التطبيق عبر HTTPS أو استخدم نسخة Android محدثة.');
+                return;
+            }
+            try {
+                localStorage.setItem('walkie-talkie-name', radioName);
+            } catch (error) {
+                console.warn('تعذر حفظ الاسم', error);
+            }
+            document.getElementById('createTeam').disabled = true;
+            document.getElementById('showJoinForm').disabled = true;
+            document.getElementById('joinTeam').disabled = true;
+            document.getElementById('confirmCreateTeam').disabled = true;
+            const attemptId = ++radioAttempt;
+            radioMode = mode;
+            radioTeamName = teamName;
+            radioTeamCode = teamCode;
+            radioIsHost = isHost;
+            radioDeleting = false;
+            radioSetup.classList.add('radio-hidden');
+            radioRoom.classList.remove('radio-hidden');
+            roomConnecting.classList.remove('radio-hidden');
+            roomConnected.classList.add('radio-hidden');
+            document.getElementById('roomConnectingText').textContent =
+                'اسمح باستخدام الميكروفون وانتظر اتصال الإنترنت.';
+            setRadioStatus('طلب إذن الميكروفون...');
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true
+                    },
+                    video: false
+                });
+                if (attemptId !== radioAttempt) {
+                    stream.getTracks().forEach((track) => track.stop());
+                    return;
+                }
+                localRadioStream = stream;
+                localRadioStream.getAudioTracks().forEach((track) => {
+                    track.enabled = false;
+                });
+                radioPeer = mode === 'owner' ? new Peer(teamCode) : new Peer();
+                const peer = radioPeer;
+                peer.on('open', (id) => {
+                    if (radioPeer !== peer) return;
+                    if (isHost) {
+                        if (mode === 'owner' && id !== teamCode) {
+                            stopRadio('تعذر استعادة كود هذا التيم. أنشئ تيمًا جديدًا.');
+                            return;
+                        }
+                        radioConnected = true;
+                        radioTeamCode = id;
+                        radioMembers.set(id, radioName);
+                        showRadioRoom(id);
+                        saveTeamRecord({ code: id, name: radioTeamName, role: 'owner' });
+                    } else {
+                        connectToTeamHost(peer, teamCode);
+                    }
+                });
+                peer.on('connection', handleHostConnection);
+                peer.on('call', handleRadioCall);
+                peer.on('error', handleRadioPeerError);
+                peer.on('close', () => {
+                    if (radioPeer === peer && radioConnected) {
+                        stopRadio('انقطع اتصال الإنترنت. حاول الاتصال مرة أخرى.');
+                    }
+                });
+                setRadioStatus('جارٍ إنشاء اتصال آمن...');
+            } catch (error) {
+                if (attemptId !== radioAttempt) return;
+                console.error('تعذر تشغيل اللاسلكي', error);
+                stopRadio(error.name === 'NotAllowedError'
+                    ? 'لم يتم السماح باستخدام الميكروفون. فعّل الإذن من إعدادات الجهاز وحاول مرة أخرى.'
+                    : 'تعذر تشغيل الميكروفون أو الاتصال. تحقق من الأذونات والإنترنت.');
+            }
+        }
+
+        function setTalking(isTalking) {
+            const track = localRadioStream && localRadioStream.getAudioTracks()[0];
+            const active = Boolean(isTalking && radioConnected && track);
+            if (track) track.enabled = active;
+            pushToTalk.classList.toggle('talking', active);
+            pushToTalk.setAttribute('aria-pressed', String(active));
+            pushToTalk.textContent = active ? 'بتتكلم الآن' : 'اضغط للتحدث';
+            talkHint.textContent = active
+                ? 'اترك الزر لإيقاف الإرسال'
+                : 'اضغط مطولًا للتحدث، واترك الزر للاستماع';
+        }
+
+        function stopRadio(message) {
+            setTalking(false);
+            radioAttempt += 1;
+            radioConnected = false;
+            pushToTalk.disabled = true;
+            document.getElementById('deleteTeam').disabled = false;
+            document.getElementById('leaveTeam').disabled = false;
+            radioCalls.forEach((call) => call.close());
+            radioCalls.clear();
+            radioConnections.forEach((connection) => connection.close());
+            radioConnections.clear();
+            pendingJoinRequests.clear();
+            radioMembers.clear();
+            remoteAudioElements.forEach((audio) => {
+                audio.srcObject = null;
+                audio.remove();
+            });
+            remoteAudioElements.clear();
+            if (localRadioStream) {
+                localRadioStream.getTracks().forEach((track) => track.stop());
+                localRadioStream = null;
+            }
+            const peer = radioPeer;
+            radioPeer = null;
+            if (peer) peer.destroy();
+            radioIsHost = false;
+            radioDeleting = false;
+            radioTeamName = '';
+            radioRoom.classList.add('radio-hidden');
+            radioSetup.classList.remove('radio-hidden');
+            roomConnecting.classList.remove('radio-hidden');
+            roomConnected.classList.add('radio-hidden');
+            document.getElementById('createTeam').disabled = false;
+            document.getElementById('showJoinForm').disabled = false;
+            document.getElementById('joinTeam').disabled = false;
+            document.getElementById('confirmCreateTeam').disabled = false;
+            renderRadioMembers();
+            renderJoinRequests();
+            setRadioStatus('غير متصل');
+            setRadioError(message);
+        }
+
+        function deleteHostedTeam() {
+            if (!radioIsHost || radioDeleting) return;
+            if (!window.confirm('حذف الفريق وإنهاؤه لكل الأعضاء؟')) return;
+            radioDeleting = true;
+            radioConnections.forEach((connection) => {
+                if (connection.open) connection.send({ type: 'team-deleted' });
+            });
+            removeTeamRecord(radioTeamCode);
+            setTalking(false);
+            pushToTalk.disabled = true;
+            document.getElementById('deleteTeam').disabled = true;
+            document.getElementById('leaveTeam').disabled = true;
+            setRadioStatus('جارٍ إنهاء الفريق...');
+            setTimeout(() => stopRadio('تم حذف الفريق وإنهاؤه.'), 400);
+        }
+
+        document.getElementById('createTeam').addEventListener('click', () => {
+            createForm.classList.remove('radio-hidden');
+            joinForm.classList.add('radio-hidden');
+            teamNameInput.focus();
+        });
+        document.getElementById('confirmCreateTeam').addEventListener('click', () => startRadio('create'));
+        document.getElementById('showJoinForm').addEventListener('click', () => {
+            createForm.classList.add('radio-hidden');
+            joinForm.classList.remove('radio-hidden');
+            document.getElementById('teamCodeInput').focus();
+        });
+        document.getElementById('joinTeam').addEventListener('click', () => startRadio('join'));
+        teamNameInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') startRadio('create');
+        });
+        document.getElementById('teamCodeInput').addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') startRadio('join');
+        });
+        document.getElementById('copyTeamCode').addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(radioTeamCode);
+                setRadioError('تم نسخ كود الفريق.', true);
+            } catch (error) {
+                teamCodeDisplay.select();
+                if (document.execCommand('copy')) {
+                    setRadioError('تم نسخ كود الفريق.', true);
+                } else {
+                    setRadioError('لم يتم النسخ تلقائيًا. اضغط مطولًا على الكود لنسخه.', true);
+                }
+            }
+        });
+        document.getElementById('leaveTeam').addEventListener('click', () => stopRadio('غادرت الفريق.'));
+        document.getElementById('cancelConnection').addEventListener('click', () => {
+            stopRadio('تم إلغاء الاتصال.');
+        });
+        document.getElementById('deleteTeam').addEventListener('click', deleteHostedTeam);
+        pushToTalk.addEventListener('pointerdown', (event) => {
+            if (!radioConnected) return;
+            event.preventDefault();
+            if (pushToTalk.setPointerCapture) pushToTalk.setPointerCapture(event.pointerId);
+            setTalking(true);
+        });
+        ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((eventName) => {
+            pushToTalk.addEventListener(eventName, () => setTalking(false));
+        });
+        pushToTalk.addEventListener('keydown', (event) => {
+            if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) {
+                event.preventDefault();
+                setTalking(true);
+            }
+        });
+        pushToTalk.addEventListener('keyup', (event) => {
+            if (event.key === ' ' || event.key === 'Enter') setTalking(false);
+        });
+        window.addEventListener('blur', () => setTalking(false));
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState !== 'visible') setTalking(false);
+        });
+
         const toast = document.getElementById('toast');
         const incoming = document.getElementById('incoming');
         const incomingApp = document.getElementById('incomingApp');
         const incomingTitle = document.getElementById('incomingTitle');
         const incomingMessage = document.getElementById('incomingMessage');
+        const appSettings = {
+            notify_whatsapp: true,
+            notify_telegram: true,
+            notify_outlook: true,
+            notify_messenger: true,
+            notify_sms: true,
+            messageDurationSeconds: 8,
+            quietHoursEnabled: false,
+            quietStart: '22:00',
+            quietEnd: '07:00',
+            nightModeEnabled: true,
+            weekdayNightStart: '22:00',
+            weekdayNightEnd: '07:00',
+            weekendNightStart: '22:00',
+            weekendNightEnd: '07:00',
+            nightBrightness: 0.12,
+            contactInfoEnabled: false,
+            quickReplyEnabled: true,
+            hideMessageContent: false,
+            nightClockOnly: true,
+            showClock: true,
+            showDate: true,
+            showMusic: true,
+            homeOrder: 'clock-first',
+            temporaryQuietUntil: 0
+        };
+        let callStartedAt = 0;
+        let nightModeState = null;
+        let toastTimer;
         const callScreen = document.getElementById('callScreen');
         const callHeading = document.getElementById('callHeading');
+        const callAvatar = document.getElementById('callAvatar');
+        const callTitle = document.getElementById('callTitle');
         const callNumber = document.getElementById('callNumber');
         const callState = document.getElementById('callState');
+        const callTimer = document.getElementById('callTimer');
         const answerCall = document.getElementById('answerCall');
         const rejectCall = document.getElementById('rejectCall');
+        const quickReplyCall = document.getElementById('quickReplyCall');
+        const muteCall = document.getElementById('muteCall');
+        const speakerCall = document.getElementById('speakerCall');
         const hangupCall = document.getElementById('hangupCall');
+        const replyPanel = document.getElementById('replyPanel');
         const trackTitle = document.getElementById('trackTitle');
         const trackArtist = document.getElementById('trackArtist');
         const playState = document.getElementById('playState');
@@ -595,12 +1918,37 @@
         const elapsed = document.getElementById('elapsed');
         const duration = document.getElementById('duration');
         const playPause = document.getElementById('playPause');
-        let toastTimer;
         let incomingTimer;
         let currentPosition = 0;
         let currentDuration = 0;
         let isPlaying = false;
         let positionUpdatedAt = Date.now();
+
+        function updateDndButton() {
+            const button = document.getElementById('dndButton');
+            const remaining = Number(appSettings.temporaryQuietUntil) - Date.now();
+            if (remaining > 0) {
+                button.textContent = 'هدوء ' + Math.ceil(remaining / 60000) + ' د';
+                button.setAttribute('aria-pressed', 'true');
+            } else {
+                appSettings.temporaryQuietUntil = 0;
+                button.textContent = 'عدم الإزعاج';
+                button.setAttribute('aria-pressed', 'false');
+            }
+        }
+
+        function setTemporaryQuiet(minutes) {
+            const duration = Math.max(0, Number(minutes) || 0);
+            appSettings.temporaryQuietUntil = duration ? Date.now() + duration * 60000 : 0;
+            if (window.BedsideNative) {
+                window.BedsideNative.setTemporaryQuiet(duration);
+            } else {
+                localStorage.setItem('bedside-settings', JSON.stringify(appSettings));
+            }
+            updateDndButton();
+            document.getElementById('dndPanel').classList.remove('show');
+            showToast(duration ? 'تم تفعيل الهدوء المؤقت' : 'تم إيقاف الهدوء');
+        }
 
         function updateClock() {
             const now = new Date();
@@ -616,10 +1964,12 @@
         updateClock();
         setInterval(updateClock, 1000);
 
-        function showIncoming(title, message, appName = '', duration = 8000) {
+        function showIncoming(title, message, appName = '', duration = (Number(appSettings.messageDurationSeconds) || 8) * 1000) {
             incomingApp.textContent = appName;
             incomingTitle.textContent = title || 'رسالة جديدة';
-            incomingMessage.textContent = message || '';
+            incomingMessage.textContent = appSettings.hideMessageContent
+                ? 'محتوى الرسالة مخفي'
+                : message || '';
             incoming.classList.add('show');
             clearTimeout(incomingTimer);
             incomingTimer = setTimeout(() => incoming.classList.remove('show'), duration);
@@ -663,22 +2013,291 @@
 
         window.updateBedsideTrack = updateNowPlaying;
         window.showBedsideMessage = showIncoming;
-        window.showBedsideCall = (visible, number, state) => {
+        function formatCallDuration(startedAt) {
+            const seconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+            return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+        }
+
+        window.showBedsideCall = (visible, displayName, number, photoDataUrl, state, muted, speaker, connectedAt, canReplyWithText) => {
             callScreen.classList.toggle('show', visible);
-            if (!visible) return;
+            replyPanel.classList.remove('show');
+            if (!visible) {
+                callStartedAt = 0;
+                callTimer.textContent = '';
+                return;
+            }
             const ringing = state === 'ringing';
             callHeading.textContent = ringing ? 'مكالمة واردة' : 'مكالمة';
-            callNumber.textContent = number || 'رقم غير معروف';
+            callTitle.textContent = displayName || number || 'رقم غير معروف';
+            callNumber.textContent = number && number !== displayName ? number : '';
+            callAvatar.textContent = photoDataUrl ? '' : '👤';
+            callAvatar.style.backgroundImage = photoDataUrl ? 'url("' + photoDataUrl + '")' : '';
             callState.textContent = ringing
                 ? 'مكالمة واردة'
                 : state === 'dialing' ? 'جارٍ الاتصال' : 'المكالمة جارية';
             answerCall.hidden = !ringing;
             rejectCall.hidden = !ringing;
+            quickReplyCall.hidden = !ringing || !appSettings.quickReplyEnabled || !canReplyWithText;
+            muteCall.hidden = ringing;
+            speakerCall.hidden = ringing;
             hangupCall.hidden = ringing;
+            muteCall.textContent = muted ? 'إلغاء كتم الميكروفون' : 'كتم الميكروفون';
+            speakerCall.textContent = speaker ? 'إيقاف مكبر الصوت' : 'مكبر الصوت';
+            callStartedAt = Number(connectedAt) || 0;
+            callTimer.textContent = callStartedAt
+                ? 'مدة المكالمة ' + formatCallDuration(callStartedAt)
+                : '';
         };
-        answerCall.addEventListener('click', () => window.BedsideNative?.callControl('answer'));
-        rejectCall.addEventListener('click', () => window.BedsideNative?.callControl('reject'));
-        hangupCall.addEventListener('click', () => window.BedsideNative?.callControl('hangup'));
+        answerCall.addEventListener('click', () => window.BedsideNative?.callControl('answer', ''));
+        rejectCall.addEventListener('click', () => window.BedsideNative?.callControl('reject', ''));
+        quickReplyCall.addEventListener('click', () => replyPanel.classList.add('show'));
+        muteCall.addEventListener('click', () => window.BedsideNative?.callControl('mute', ''));
+        speakerCall.addEventListener('click', () => window.BedsideNative?.callControl('speaker', ''));
+        hangupCall.addEventListener('click', () => window.BedsideNative?.callControl('hangup', ''));
+        document.getElementById('cancelQuickReply').addEventListener('click', () => replyPanel.classList.remove('show'));
+        document.getElementById('sendQuickReply').addEventListener('click', () => {
+            const message = document.getElementById('quickReplyText').value;
+            if (window.confirm('إرسال هذه الرسالة ورفض المكالمة؟')) {
+                window.BedsideNative?.callControl('rejectWithMessage', message);
+                replyPanel.classList.remove('show');
+            }
+        });
+
+        function nativeSettings() {
+            if (window.BedsideNative) {
+                return JSON.parse(window.BedsideNative.getSettings());
+            }
+            try {
+                const stored = JSON.parse(localStorage.getItem('bedside-settings') || '{}');
+                return {
+                    ...appSettings,
+                    ...stored,
+                    weekdayNightStart: stored.weekdayNightStart || stored.nightStart || appSettings.weekdayNightStart,
+                    weekdayNightEnd: stored.weekdayNightEnd || stored.nightEnd || appSettings.weekdayNightEnd,
+                    weekendNightStart: stored.weekendNightStart || stored.nightStart || appSettings.weekendNightStart,
+                    weekendNightEnd: stored.weekendNightEnd || stored.nightEnd || appSettings.weekendNightEnd
+                };
+            } catch {
+                return { ...appSettings };
+            }
+        }
+
+        function timeIsWithin(now, start, end) {
+            const toMinutes = (value) => {
+                const parts = value.split(':').map(Number);
+                return parts.length === 2 ? parts[0] * 60 + parts[1] : 0;
+            };
+            const current = now.getHours() * 60 + now.getMinutes();
+            const from = toMinutes(start);
+            const until = toMinutes(end);
+            if (from === until) return false;
+            return from < until ? current >= from && current < until : current >= from || current < until;
+        }
+
+        function updateNightMode(force = false) {
+            const now = new Date();
+            const isWeekend = now.getDay() === 5 || now.getDay() === 6;
+            const start = isWeekend ? appSettings.weekendNightStart : appSettings.weekdayNightStart;
+            const end = isWeekend ? appSettings.weekendNightEnd : appSettings.weekdayNightEnd;
+            const active = appSettings.nightModeEnabled &&
+                timeIsWithin(now, start, end);
+            document.body.classList.toggle('night-mode', active);
+            document.body.classList.toggle('night-clock-only', active && appSettings.nightClockOnly);
+            if (active !== nightModeState || force) {
+                nightModeState = active;
+                window.BedsideNative?.setScreenBrightness(
+                    active ? Number(appSettings.nightBrightness) : -1
+                );
+            }
+        }
+        window.refreshBedsideNightMode = () => updateNightMode(true);
+
+        function applyHomeLayout() {
+            document.body.classList.toggle('hide-clock', !appSettings.showClock);
+            document.body.classList.toggle('hide-date', !appSettings.showDate);
+            document.body.classList.toggle('hide-music', !appSettings.showMusic);
+            document.body.classList.toggle('music-first', appSettings.homeOrder === 'music-first');
+        }
+
+        function loadSettingsForm() {
+            Object.assign(appSettings, nativeSettings());
+            document.getElementById('notifyWhatsapp').checked = appSettings.notify_whatsapp;
+            document.getElementById('notifyTelegram').checked = appSettings.notify_telegram;
+            document.getElementById('notifyOutlook').checked = appSettings.notify_outlook;
+            document.getElementById('notifyMessenger').checked = appSettings.notify_messenger;
+            document.getElementById('notifySms').checked = appSettings.notify_sms;
+            document.getElementById('messageDuration').value = String(appSettings.messageDurationSeconds);
+            document.getElementById('quietEnabled').checked = appSettings.quietHoursEnabled;
+            document.getElementById('quietStart').value = appSettings.quietStart;
+            document.getElementById('quietEnd').value = appSettings.quietEnd;
+            document.getElementById('nightEnabled').checked = appSettings.nightModeEnabled;
+            document.getElementById('nightClockOnly').checked = appSettings.nightClockOnly;
+            document.getElementById('weekdayNightStart').value = appSettings.weekdayNightStart;
+            document.getElementById('weekdayNightEnd').value = appSettings.weekdayNightEnd;
+            document.getElementById('weekendNightStart').value = appSettings.weekendNightStart;
+            document.getElementById('weekendNightEnd').value = appSettings.weekendNightEnd;
+            document.getElementById('nightBrightness').value =
+                String(Math.round(Number(appSettings.nightBrightness) * 100));
+            document.getElementById('contactInfoEnabled').checked = appSettings.contactInfoEnabled;
+            document.getElementById('quickReplyEnabled').checked = appSettings.quickReplyEnabled;
+            document.getElementById('hideMessageContent').checked = appSettings.hideMessageContent;
+            document.getElementById('showClock').checked = appSettings.showClock;
+            document.getElementById('showDate').checked = appSettings.showDate;
+            document.getElementById('showMusic').checked = appSettings.showMusic;
+            document.getElementById('homeOrder').value = appSettings.homeOrder;
+            updateNightMode(true);
+            applyHomeLayout();
+            updateDndButton();
+        }
+
+        function saveSettings() {
+            const contactsWereEnabled = appSettings.contactInfoEnabled;
+            Object.assign(appSettings, {
+                notify_whatsapp: document.getElementById('notifyWhatsapp').checked,
+                notify_telegram: document.getElementById('notifyTelegram').checked,
+                notify_outlook: document.getElementById('notifyOutlook').checked,
+                notify_messenger: document.getElementById('notifyMessenger').checked,
+                notify_sms: document.getElementById('notifySms').checked,
+                messageDurationSeconds: Number(document.getElementById('messageDuration').value),
+                quietHoursEnabled: document.getElementById('quietEnabled').checked,
+                quietStart: document.getElementById('quietStart').value,
+                quietEnd: document.getElementById('quietEnd').value,
+                nightModeEnabled: document.getElementById('nightEnabled').checked,
+                nightClockOnly: document.getElementById('nightClockOnly').checked,
+                weekdayNightStart: document.getElementById('weekdayNightStart').value,
+                weekdayNightEnd: document.getElementById('weekdayNightEnd').value,
+                weekendNightStart: document.getElementById('weekendNightStart').value,
+                weekendNightEnd: document.getElementById('weekendNightEnd').value,
+                nightBrightness: Number(document.getElementById('nightBrightness').value) / 100,
+                contactInfoEnabled: document.getElementById('contactInfoEnabled').checked,
+                quickReplyEnabled: document.getElementById('quickReplyEnabled').checked,
+                hideMessageContent: document.getElementById('hideMessageContent').checked,
+                showClock: document.getElementById('showClock').checked,
+                showDate: document.getElementById('showDate').checked,
+                showMusic: document.getElementById('showMusic').checked,
+                homeOrder: document.getElementById('homeOrder').value
+            });
+            if (window.BedsideNative) {
+                window.BedsideNative.saveSettings(JSON.stringify(appSettings));
+            } else {
+                localStorage.setItem('bedside-settings', JSON.stringify(appSettings));
+            }
+            if (appSettings.contactInfoEnabled && !contactsWereEnabled) {
+                window.BedsideNative?.requestContactPermission();
+            }
+            updateNightMode(true);
+            applyHomeLayout();
+            document.getElementById('settingsPanel').classList.remove('show');
+            showToast('تم حفظ الإعدادات');
+        }
+
+        function readHistory() {
+            if (window.BedsideNative) {
+                return JSON.parse(window.BedsideNative.getHistory());
+            }
+            try {
+                return JSON.parse(localStorage.getItem('bedside-history') || '[]');
+            } catch {
+                return [];
+            }
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('historyList');
+            while (list.firstChild) list.removeChild(list.firstChild);
+            const entries = readHistory();
+            if (!entries.length) {
+                const empty = document.createElement('p');
+                empty.textContent = 'لا توجد عناصر في السجل';
+                list.append(empty);
+                return;
+            }
+            entries.forEach((entry) => {
+                const article = document.createElement('article');
+                article.className = 'history-entry';
+                const meta = document.createElement('div');
+                meta.className = 'history-meta';
+                const app = document.createElement('span');
+                app.textContent = entry.app;
+                const time = document.createElement('time');
+                time.textContent = new Date(entry.timestamp).toLocaleString('ar-EG');
+                meta.append(app, time);
+                const title = document.createElement('div');
+                title.className = 'history-title';
+                title.textContent = entry.title;
+                const message = document.createElement('div');
+                message.className = 'history-message';
+                message.textContent = entry.type === 'message' && appSettings.hideMessageContent
+                    ? 'محتوى الرسالة مخفي'
+                    : entry.message;
+                article.append(meta, title, message);
+                if (entry.type === 'call' && entry.number) {
+                    const callBack = document.createElement('button');
+                    callBack.type = 'button';
+                    callBack.className = 'icon-btn';
+                    callBack.textContent = 'إعادة الاتصال';
+                    callBack.addEventListener('click', () => {
+                        if (window.BedsideNative) {
+                            window.BedsideNative.dialNumber(entry.number);
+                        } else {
+                            window.location.href = 'tel:' + encodeURIComponent(entry.number);
+                        }
+                    });
+                    article.append(callBack);
+                }
+                list.append(article);
+            });
+        }
+
+        function showToast(message) {
+            toast.textContent = message;
+            toast.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.remove('show'), 2500);
+        }
+
+        document.getElementById('settingsButton').addEventListener('click', () => {
+            loadSettingsForm();
+            document.getElementById('settingsPanel').classList.add('show');
+        });
+        document.getElementById('dndButton').addEventListener('click', () => {
+            document.getElementById('dndPanel').classList.add('show');
+        });
+        document.getElementById('historyButton').addEventListener('click', () => {
+            renderHistory();
+            document.getElementById('historyPanel').classList.add('show');
+        });
+        document.getElementById('saveSettings').addEventListener('click', saveSettings);
+        document.getElementById('clearHistory').addEventListener('click', () => {
+            if (!window.confirm('مسح سجل المكالمات والرسائل؟')) return;
+            if (window.BedsideNative) {
+                window.BedsideNative.clearHistory();
+            } else {
+                localStorage.removeItem('bedside-history');
+            }
+            renderHistory();
+            showToast('تم مسح السجل');
+        });
+        document.querySelectorAll('[data-close-panel]').forEach((button) => {
+            button.addEventListener('click', () =>
+                document.getElementById(button.dataset.closePanel).classList.remove('show')
+            );
+        });
+        document.querySelectorAll('[data-quiet-minutes]').forEach((button) => {
+            button.addEventListener('click', () => setTemporaryQuiet(button.dataset.quietMinutes));
+        });
+        loadSettingsForm();
+        setInterval(updateNightMode, 60000);
+        setInterval(updateDndButton, 1000);
+        document.addEventListener('visibilitychange', () => {
+            updateNightMode(true);
+            updateDndButton();
+        });
+        setInterval(() => {
+            if (callStartedAt) {
+                callTimer.textContent = 'مدة المكالمة ' + formatCallDuration(callStartedAt);
+            }
+        }, 1000);
 
         setInterval(renderProgress, 1000);
         document.querySelectorAll('.transport button').forEach((button) => {
@@ -702,34 +2321,12 @@
             }
         }
 
-        async function activateLandscapeMode() {
-            keepScreenAwake();
-
-            if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-                try {
-                    await document.documentElement.requestFullscreen();
-                } catch (error) {
-                    console.warn('تعذر تشغيل وضع ملء الشاشة', error);
-                }
-            }
-
-            if (screen.orientation?.lock) {
-                try {
-                    await screen.orientation.lock('landscape');
-                } catch (error) {
-                    console.warn('تعذر تثبيت الاتجاه الأفقي', error);
-                }
-            }
-        }
-
-        keepScreenAwake();
-        activateLandscapeMode();
+        document.addEventListener('pointerdown', keepScreenAwake, { once: true });
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') {
                 keepScreenAwake();
             }
         });
-        document.addEventListener('pointerdown', activateLandscapeMode, { once: true });
 
         if ('BroadcastChannel' in window) {
             const bedsideChannel = new BroadcastChannel('bedside-display');

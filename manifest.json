@@ -1,11 +1,11 @@
 {
-  "name": "My Mobile Stream Deck",
-  "short_name": "StreamDeck",
+  "name": "لاسلكي الفريق",
+  "short_name": "لاسلكي",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0d0f17",
   "theme_color": "#0d0f17",
-  "orientation": "landscape",
+  "orientation": "any",
   "icons": [
     {
       "src": "https://cdn-icons-png.flaticon.com/512/3659/3659899.png",
