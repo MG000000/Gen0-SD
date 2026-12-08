@@ -1698,8 +1698,9 @@
                     TrackStartError: 'الميكروفون مشغول أو تعذر تشغيله. أغلق التطبيقات الأخرى التي تستخدمه وحاول مرة أخرى.',
                     OverconstrainedError: 'تعذر تشغيل الميكروفون بإعدادات هذا الجهاز. تحقق من الميكروفون وحاول مرة أخرى.'
                 };
-                stopRadio(microphoneErrors[errorName] ||
-                    `تعذر فتح الميكروفون (${errorName}). تحقق من إذن التطبيق وأن الميكروفون متصل.`);
+                const message = microphoneErrors[errorName] ||
+                    'تعذر فتح الميكروفون. تحقق من إذن التطبيق وأن الميكروفون متصل.';
+                stopRadio(`${message} (رمز الخطأ: ${errorName})`);
                 return;
             }
             if (attemptId !== radioAttempt) {
