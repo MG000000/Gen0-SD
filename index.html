@@ -1680,23 +1680,37 @@
             document.getElementById('roomConnectingText').textContent =
                 'اسمح باستخدام الميكروفون وانتظر اتصال الإنترنت.';
             setRadioStatus('طلب إذن الميكروفون...');
+            let stream;
             try {
-                const stream = await navigator.mediaDevices.getUserMedia({
-                    audio: {
-                        echoCancellation: true,
-                        noiseSuppression: true,
-                        autoGainControl: true
-                    },
-                    video: false
-                });
-                if (attemptId !== radioAttempt) {
-                    stream.getTracks().forEach((track) => track.stop());
-                    return;
-                }
-                localRadioStream = stream;
-                localRadioStream.getAudioTracks().forEach((track) => {
-                    track.enabled = false;
-                });
+                stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+            } catch (error) {
+                if (attemptId !== radioAttempt) return;
+                console.error('تعذر فتح الميكروفون', error);
+                const errorName = error && typeof error.name === 'string'
+                    ? error.name
+                    : 'UnknownError';
+                const microphoneErrors = {
+                    NotAllowedError: 'تم رفض الوصول للميكروفون. تأكد من إذن التطبيق والمتصفح ثم حاول مرة أخرى.',
+                    PermissionDeniedError: 'تم رفض الوصول للميكروفون. تأكد من إذن التطبيق والمتصفح ثم حاول مرة أخرى.',
+                    SecurityError: 'المتصفح منع الوصول للميكروفون. استخدم نسخة Android محدثة أو افتح الصفحة عبر HTTPS.',
+                    NotFoundError: 'لم يتم العثور على ميكروفون متاح على هذا الجهاز.',
+                    NotReadableError: 'الميكروفون مشغول أو تعذر تشغيله. أغلق التطبيقات الأخرى التي تستخدمه وحاول مرة أخرى.',
+                    TrackStartError: 'الميكروفون مشغول أو تعذر تشغيله. أغلق التطبيقات الأخرى التي تستخدمه وحاول مرة أخرى.',
+                    OverconstrainedError: 'تعذر تشغيل الميكروفون بإعدادات هذا الجهاز. تحقق من الميكروفون وحاول مرة أخرى.'
+                };
+                stopRadio(microphoneErrors[errorName] ||
+                    `تعذر فتح الميكروفون (${errorName}). تحقق من إذن التطبيق وأن الميكروفون متصل.`);
+                return;
+            }
+            if (attemptId !== radioAttempt) {
+                stream.getTracks().forEach((track) => track.stop());
+                return;
+            }
+            localRadioStream = stream;
+            localRadioStream.getAudioTracks().forEach((track) => {
+                track.enabled = false;
+            });
+            try {
                 radioPeer = mode === 'owner' ? new Peer(teamCode) : new Peer();
                 const peer = radioPeer;
                 peer.on('open', (id) => {
@@ -1726,10 +1740,11 @@
                 setRadioStatus('جارٍ إنشاء اتصال آمن...');
             } catch (error) {
                 if (attemptId !== radioAttempt) return;
-                console.error('تعذر تشغيل اللاسلكي', error);
-                stopRadio(error.name === 'NotAllowedError'
-                    ? 'لم يتم السماح باستخدام الميكروفون. فعّل الإذن من إعدادات الجهاز وحاول مرة أخرى.'
-                    : 'تعذر تشغيل الميكروفون أو الاتصال. تحقق من الأذونات والإنترنت.');
+                console.error('تعذر إنشاء اتصال الفريق', error);
+                const errorName = error && typeof error.name === 'string'
+                    ? error.name
+                    : 'UnknownError';
+                stopRadio(`تعذر إنشاء اتصال الفريق (${errorName}). تحقق من الإنترنت وحاول مرة أخرى.`);
             }
         }
 

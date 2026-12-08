@@ -1,4 +1,4 @@
-const CACHE_NAME = 'walkie-talkie-v10';
+const CACHE_NAME = 'walkie-talkie-v11';
 const ASSETS = [
   './',
   './index.html',
