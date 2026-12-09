@@ -1654,6 +1654,10 @@
                 setRadioError('تعذر تحميل خدمة الاتصال. تأكد من الإنترنت ثم أعد فتح التطبيق.');
                 return;
             }
+            if (!window.isSecureContext) {
+                setRadioError('الاتصال الحالي غير آمن لاستخدام الميكروفون. حدّث التطبيق أو افتحه عبر HTTPS.');
+                return;
+            }
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
                 setRadioError('المتصفح لا يدعم الميكروفون هنا. افتح التطبيق عبر HTTPS أو استخدم نسخة Android محدثة.');
                 return;

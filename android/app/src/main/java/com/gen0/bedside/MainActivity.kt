@@ -17,9 +17,12 @@ import android.webkit.PermissionRequest
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebViewClient
 import org.json.JSONObject
 import androidx.activity.ComponentActivity
+import androidx.webkit.WebViewAssetLoader
 
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
@@ -36,19 +39,26 @@ class MainActivity : ComponentActivity() {
         companionInstance = this
         webView = findViewById(R.id.webView)
         setupWebView()
-        webView.loadUrl("file:///android_asset/index.html")
+        webView.loadUrl("$APP_ASSET_ORIGIN/assets/index.html")
 
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
+        val assetLoader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.mediaPlaybackRequiresUserGesture = false
         webView.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread {
-                    if (!request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) {
+                    if (request.origin.scheme != "https" ||
+                        request.origin.host != APP_ASSET_HOST ||
+                        !request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE) ||
+                        request.resources.any { it != PermissionRequest.RESOURCE_AUDIO_CAPTURE }
+                    ) {
                         request.deny()
                     } else if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
                         PackageManager.PERMISSION_GRANTED
@@ -66,6 +76,11 @@ class MainActivity : ComponentActivity() {
             }
         }
         webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest
+            ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
+
             override fun onPageFinished(view: WebView, url: String) {
                 BedsideNotificationListener.refreshCurrentTrack()
                 BedsideCallController.publishCurrentCall()
@@ -316,7 +331,9 @@ class MainActivity : ComponentActivity() {
         if (requestCode == REQUEST_RECORD_AUDIO) {
             val request = pendingWebPermissionRequest
             pendingWebPermissionRequest = null
-            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+            ) {
                 request?.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
             } else {
                 request?.deny()
@@ -332,12 +349,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         isVisible = false
+        pendingWebPermissionRequest?.deny()
+        pendingWebPermissionRequest = null
         if (companionInstance === this) companionInstance = null
         webView.destroy()
         super.onDestroy()
     }
 
     companion object {
+        private const val APP_ASSET_HOST = "appassets.androidplatform.net"
+        private const val APP_ASSET_ORIGIN = "https://$APP_ASSET_HOST"
         private const val REQUEST_READ_CONTACTS = 103
         private const val REQUEST_RECORD_AUDIO = 104
         private var companionInstance: MainActivity? = null
