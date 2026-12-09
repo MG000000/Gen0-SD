@@ -811,7 +811,7 @@
         .radio-team-list {
             margin-top: 20px;
         }
-        .radio-team-list h2, .radio-requests h3 {
+        .radio-team-list h2 {
             margin-bottom: 10px;
         }
         .radio-team-entry {
@@ -840,27 +840,6 @@
         }
         .radio-empty {
             color: #a9b5c5;
-            font-size: 13px;
-        }
-        .radio-requests {
-            margin-top: 22px;
-            padding-top: 16px;
-            border-top: 1px solid rgba(255,255,255,.1);
-        }
-        .radio-request-entry {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-        .radio-request-actions {
-            display: flex;
-            gap: 8px;
-        }
-        .radio-request-actions .radio-button {
-            min-height: 40px;
-            padding: 8px 12px;
             font-size: 13px;
         }
         .radio-button.danger {
@@ -1008,11 +987,6 @@
                 </div>
                 <h3>الأعضاء <span id="memberCount"></span></h3>
                 <ul class="radio-members" id="memberList" aria-live="polite"></ul>
-                <section id="radioRequests" class="radio-requests radio-hidden" aria-labelledby="radioRequestsHeading">
-                    <h3 id="radioRequestsHeading">طلبات الانضمام <span id="requestCount"></span></h3>
-                    <ul class="radio-members" id="requestList" aria-live="polite"></ul>
-                    <p class="radio-empty" id="requestEmpty">لا توجد طلبات معلقة.</p>
-                </section>
                 <button type="button" class="push-to-talk" id="pushToTalk" disabled aria-pressed="false">اضغط للتحدث</button>
                 <p class="radio-hint" id="talkHint">اضغط مطولًا للتحدث، واترك الزر للاستماع</p>
                 <button type="button" class="radio-button radio-leave" id="leaveTeam">مغادرة الفريق</button>
@@ -1220,16 +1194,11 @@
         const teamCodeDisplay = document.getElementById('teamCodeDisplay');
         const memberList = document.getElementById('memberList');
         const memberCount = document.getElementById('memberCount');
-        const radioRequests = document.getElementById('radioRequests');
-        const requestList = document.getElementById('requestList');
-        const requestEmpty = document.getElementById('requestEmpty');
-        const requestCount = document.getElementById('requestCount');
         const pushToTalk = document.getElementById('pushToTalk');
         const talkHint = document.getElementById('talkHint');
         const remoteAudio = document.getElementById('remoteAudio');
         const radioMembers = new Map();
         const radioConnections = new Map();
-        const pendingJoinRequests = new Map();
         const radioCalls = new Map();
         const remoteAudioElements = new Map();
         let radioPeer = null;
@@ -1316,7 +1285,7 @@
                 const open = document.createElement('button');
                 open.type = 'button';
                 open.className = 'radio-button primary';
-                open.textContent = team.role === 'owner' ? 'فتح كمنشئ' : 'طلب انضمام';
+                open.textContent = team.role === 'owner' ? 'فتح كمنشئ' : 'انضمام';
                 open.addEventListener('click', () => {
                     startRadio(team.role === 'owner' ? 'owner' : 'member', team);
                 });
@@ -1372,64 +1341,6 @@
             pushToTalk.disabled = false;
             setRadioStatus('متصل');
             renderRadioMembers();
-            renderJoinRequests();
-        }
-
-        function renderJoinRequests() {
-            radioRequests.classList.toggle('radio-hidden', !radioIsHost);
-            requestList.replaceChildren();
-            requestCount.textContent = '(' + pendingJoinRequests.size + ')';
-            requestEmpty.classList.toggle('radio-hidden', pendingJoinRequests.size > 0);
-            pendingJoinRequests.forEach((request, peerId) => {
-                const item = document.createElement('li');
-                item.className = 'radio-request-entry';
-                const name = document.createElement('span');
-                name.textContent = request.name;
-                const actions = document.createElement('div');
-                actions.className = 'radio-request-actions';
-                const approve = document.createElement('button');
-                approve.type = 'button';
-                approve.className = 'radio-button primary';
-                approve.textContent = 'موافقة';
-                approve.addEventListener('click', () => approveJoinRequest(peerId));
-                const reject = document.createElement('button');
-                reject.type = 'button';
-                reject.className = 'radio-button danger';
-                reject.textContent = 'رفض';
-                reject.addEventListener('click', () => rejectJoinRequest(peerId));
-                actions.append(approve, reject);
-                item.append(name, actions);
-                requestList.append(item);
-            });
-        }
-
-        function approveJoinRequest(peerId) {
-            const request = pendingJoinRequests.get(peerId);
-            if (!request || !request.connection.open || radioDeleting) return;
-            pendingJoinRequests.delete(peerId);
-            radioMembers.set(peerId, request.name);
-            sendRadioRoster(request.connection);
-            radioConnections.forEach((connection, memberId) => {
-                if (memberId !== peerId && radioMembers.has(memberId) && connection.open) {
-                    connection.send({ type: 'member-joined', id: peerId, name: request.name });
-                }
-            });
-            renderRadioMembers();
-            renderJoinRequests();
-        }
-
-        function rejectJoinRequest(peerId) {
-            const request = pendingJoinRequests.get(peerId);
-            if (!request) return;
-            pendingJoinRequests.delete(peerId);
-            request.connection.send({ type: 'join-rejected' });
-            renderJoinRequests();
-            setTimeout(() => {
-                if (radioConnections.get(peerId) === request.connection) {
-                    radioConnections.delete(peerId);
-                    request.connection.close();
-                }
-            }, 350);
         }
 
         function attachRemoteAudio(call, stream) {
@@ -1523,13 +1434,18 @@
                     sendRadioRoster(connection);
                     return;
                 }
-                pendingJoinRequests.set(connection.peer, { name, connection });
-                setRadioStatus('طلب انضمام جديد');
-                renderJoinRequests();
+                radioMembers.set(connection.peer, name);
+                sendRadioRoster(connection);
+                radioConnections.forEach((other, memberId) => {
+                    if (memberId !== connection.peer && radioMembers.has(memberId) && other.open) {
+                        other.send({ type: 'member-joined', id: connection.peer, name });
+                    }
+                });
+                setRadioStatus('انضم عضو جديد');
+                renderRadioMembers();
             });
             connection.on('close', () => {
                 radioConnections.delete(connection.peer);
-                pendingJoinRequests.delete(connection.peer);
                 if (radioMembers.delete(connection.peer)) {
                     removeRadioCall(connection.peer, true);
                     radioConnections.forEach((other) => {
@@ -1539,12 +1455,9 @@
                     });
                     renderRadioMembers();
                 }
-                renderJoinRequests();
             });
             connection.on('error', (error) => {
                 console.error('تعذر اتصال عضو الفريق', error);
-                pendingJoinRequests.delete(connection.peer);
-                renderJoinRequests();
                 setRadioError('انقطع اتصال أحد أعضاء الفريق.', true);
             });
         }
@@ -1553,9 +1466,9 @@
             const connection = peer.connect(teamCode, { reliable: true });
             connection.on('open', () => {
                 connection.send({ type: 'join-request', name: radioName });
-                setRadioStatus('في انتظار موافقة منشئ الفريق...');
+                setRadioStatus('جارٍ الانضمام للفريق...');
                 document.getElementById('roomConnectingText').textContent =
-                    'تم إرسال طلبك. انتظر موافقة منشئ الفريق.';
+                    'تم الاتصال. جارٍ تحميل أعضاء الفريق...';
             });
             connection.on('data', (message) => {
                 if (!message || typeof message !== 'object') return;
@@ -1574,8 +1487,6 @@
                     showRadioRoom(teamCode);
                     saveTeamRecord({ code: teamCode, name: radioTeamName, role: 'member' });
                     radioMembers.forEach((_, id) => callRadioMember(id));
-                } else if (message.type === 'join-rejected') {
-                    stopRadio('منشئ الفريق رفض طلب الانضمام.');
                 } else if (message.type === 'team-deleted') {
                     removeTeamRecord(teamCode);
                     stopRadio('منشئ الفريق أنهى هذا التيم.');
@@ -1776,7 +1687,6 @@
             radioCalls.clear();
             radioConnections.forEach((connection) => connection.close());
             radioConnections.clear();
-            pendingJoinRequests.clear();
             radioMembers.clear();
             remoteAudioElements.forEach((audio) => {
                 audio.srcObject = null;
@@ -1802,7 +1712,6 @@
             document.getElementById('joinTeam').disabled = false;
             document.getElementById('confirmCreateTeam').disabled = false;
             renderRadioMembers();
-            renderJoinRequests();
             setRadioStatus('غير متصل');
             setRadioError(message);
         }
